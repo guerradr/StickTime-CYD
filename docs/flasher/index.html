@@ -220,9 +220,12 @@
       const bin = m.builds?.[0]?.parts?.[0]?.path;
       let size = '';
       if (bin) {
-        const head = await fetch(bin, { method: 'HEAD', cache: 'no-store' });
-        const len = head.ok ? Number(head.headers.get('content-length')) : 0;
-        if (len) size = ` &middot; ${(len / 1048576).toFixed(1)} MB`;
+        // GitHub Pages serves the image gzipped; ask for one byte to read the real total.
+        const head = await fetch(bin, { headers: { Range: 'bytes=0-0' }, cache: 'no-store' });
+        if (head.status === 206) {
+          const total = Number((head.headers.get('content-range') || '').split('/')[1]);
+          if (total) size = ` &middot; ${(total / 1048576).toFixed(1)} MB`;
+        }
       }
       const el = document.getElementById('version');
       if (el && m.version) {

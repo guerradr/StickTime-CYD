@@ -1,0 +1,117 @@
+# StickTime on the Cheap Yellow Display
+
+The colour edition of [StickTime](https://github.com/juricabi/sticktime) running natively on the
+dual-USB "Cheap Yellow Display" (ESP32-WROOM-32, ST7789 320x240, XPT2046 touch). No radio
+firmware and no browser: the game's original Lua script runs on an EdgeTX-compatible host
+ported from [StickTime Pi](https://github.com/juricabi/sticktime-pi), with the game's
+instructions in flash, a dedicated heap for Lua, and drawing in bands over SPI.
+
+![game menu](docs/screens/menu.png)
+
+## Hardware
+
+| CYD | Connects to | Note |
+| --- | --- | --- |
+| 5 V | receiver 5 V | the board is powered over USB |
+| GND | receiver GND | common ground |
+| GPIO 22 | receiver S.Bus signal | 100000 baud, 8E2, inverted in software |
+| GPIO 27 | optional PPM (trainer output) | **present but untested on hardware** |
+| touch panel | - | XPT2046 on its own SPI bus (25/32/39, CS 33, IRQ 36) |
+| microSD | - | not used by this build (see below) |
+
+S.Bus from an FrSky/ELRS receiver is 3.3 V and idles low; the firmware inverts the UART in
+software, so the signal can be wired directly (a 1 kΩ series resistor is optional protection).
+The receiver used during development: FrSky XM+, powered at 5 V.
+
+PPM is decoded on GPIO 27 (1000-2000 us pulses, frame gap > 4 ms, 3.3 V logic, common ground;
+use a 1 k/2 k divider for a 5 V source). It is selected automatically when S.Bus has no fresh
+frames. **It has not been tested against a real PPM source yet** - treat it as experimental.
+
+## Controls
+
+- **Touch**: tap menu items; drag up/down in lists; the game's own UI is used.
+- **BOOT** (GPIO 0): EXIT / back / pause.
+- The game starts in its own menu after boot.
+- `u` on the serial console opens touch calibration (three taps); `a` opens the channel
+  mapping (S.Bus or PPM channels to ail/ele/thr/rud, invert, saved to NVS).
+
+## Build
+
+Requirements: Python 3, git, PlatformIO Core 6.2+, and (only to regenerate the game blobs) Zig.
+
+```powershell
+# 1. the game and the host it was ported from (read-only references)
+git clone https://github.com/juricabi/sticktime vendor\sticktime
+git -C vendor\sticktime checkout 648e0b9
+git clone https://github.com/juricabi/sticktime-pi vendor\sticktime-pi
+git -C vendor\sticktime-pi checkout b78dd72
+
+# 2. the game file
+python vendor\sticktime\build.py
+
+# 3. the bytecode + aligned code blob (needs Zig and tools\third_party\lua-5.3.6\luac.c)
+.\tools\build_luac.ps1 -ZigPath C:\tools\zig-x86_64-windows-0.17.1\zig.exe
+python tools\build_game.py
+
+# 4. build and flash
+pio run -e cyd2usb -t upload
+```
+
+`data\sticktime.luac` and `data\sticktime-code.bin` are committed, so steps 1-3 are only needed
+when the game changes. The development build has serial diagnostics and test hooks; the release
+build has neither:
+
+```powershell
+pio run -e cyd2usb_release -t upload     # 833 KB flash, 24.2 KB static RAM
+```
+
+Storage image (custom tracks, if you add them to `data/`): `pio run -e cyd2usb -t uploadfs`.
+
+## Storage
+
+Saves, bests, custom tracks and ghosts live in LittleFS (1.4 MB) in the radio layout:
+
+```
+/SCRIPTS/TOOLS/StickTime.dat
+/SCRIPTS/TOOLS/StickTimeTracks/c1.txt .. c8.txt
+/SCRIPTS/TOOLS/StickTimeGhosts/c<track>.txt
+```
+
+Meadow, Figure 8 and Bando are built in (Bando without scenery), plus six custom tracks shipped
+in `data/` (MultiGP UTT 2017, Dive Tower, Slalom, Hoop Forest, Grand Prix, Pro Track). Custom
+tracks are read only when selected, so the track list costs no heap.
+
+The microSD slot is not used: on this board the card and the touch controller share the VSPI
+peripheral with different pin sets, and no mount succeeded with a card known good on a PC.
+
+## Limits
+
+- ~25 fps at 320x240; memory is the binding constraint (about 172 KB of Lua heap plus a 14 KB
+  frame recorder).
+- Overclocking is not used: the ESP32 is rated at 240 MHz and only the Lua half would gain.
+- A display/Lua overlap is implemented but dormant (`overlapOk = false`): even its smallest
+  snapshot (8 KB) pushes the Lua heap into OOM. Without a PSRAM mod it cannot be enabled.
+- Sound: `playTone` on GPIO 26; `playHaptic` flashes the RGB LED. The speaker was not tested
+  on hardware yet.
+- Failsafe: sticks hold their last position and "SIGNAL LOST"/"FAILSAFE" is shown.
+
+## Repository layout
+
+```
+src/            firmware (etx host, Lua loader, pool, lcd, fonts, sbus, ppm, main)
+lib/lua53/      Lua 5.3.6 sources (EdgeTX number configuration)
+data/           embedded game blobs + LittleFS image (custom tracks)
+tools/          PC tools: build_game.py, build_luac.ps1, gen_fonts.c, import_tracks.py, ...
+docs/plan/      research, port plan and build runbook (how this was built)
+docs/           Roboto OFL notice, Lua licence, screenshots
+```
+
+## Licence and credits
+
+- Firmware: GPL-2.0, see `LICENSE`.
+- StickTime (game) and StickTime Pi (host) by juricabi, GPL-2.0.
+- Lua 5.3.6 (Lua.org, PUC-Rio, MIT) with EdgeTX's number configuration.
+- Roboto font, Apache License 2.0 (`docs/Roboto-OFL.txt`).
+- TFT_eSPI (Bodmer, BSD) and XPT2046_Touchscreen (Paul Stoffregen, MIT), fetched by PlatformIO.
+
+See `CREDITS.md` for details.

@@ -1,0 +1,34 @@
+# build output
+.pio/
+.pioenvs/
+.piolibdeps/
+*.bin.tmp
+firmware.elf
+
+# third-party checkouts (clone them as described in README)
+vendor/
+
+# screenshots and logs from development
+*.png
+!docs/screens/*.png
+*.log
+luac.out
+data/sticktime-dbg.luac
+data/sticktime-dbg.luac   ; dev blob, regenerate with tools\build_luac.ps1
+
+# secrets - never commit
+secrets/*
+!secrets/README.md
+
+# editors / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+
+# build artifacts
+/tools/*.exe
+/tools/*.pdb
+
+# CI needs a token with the 'workflow' scope; enable it and remove this line to push the workflow
+.github/workflows/

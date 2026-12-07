@@ -510,6 +510,12 @@ commands, and optionally overlapping the display with the next Lua frame for 30 
   to the game's full range. With the transmitter off the satellite sent its failsafe positions
   (172,172,1667,960 -> -1024,-1024,853,-40) for ~1 s and then stopped; `errors=0`, `resync=2`
   (startup alignment), and `frames` only advances while the transmitter is on.
+  The CYD bind train does put the satellite into bind mode (LED flashes), but a satellite that
+  is an external/B-R-L remote cannot complete a bind on its own: the internal/master receiver
+  negotiates with the transmitter, and without one the LED stops and the satellite is not bound.
+  The working path is to bind through the receiver, then move the satellite to the CYD. `C`
+  captures the AIL/ELE/RUD centre trim in NVS (throttle untouched), which removed the small
+  channel-4 centre offset caused by the transmitter trim.
 - **JR X9303 DSC port (2026-12-07):** the X9303's trainer jack is a DSC slave port, not a live
   PPM output. It only outputs when the trainer menu is set to SLAVE, the transmitter is switched
   off with a charged battery, and the DSC cord is plugged in. With the radio connected directly

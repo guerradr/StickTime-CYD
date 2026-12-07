@@ -77,13 +77,25 @@ A satellite already bound through a receiver needs no `B` - just `M` and `D`. Af
 is lost a satellite sends its failsafe channel values for about a second, so set the failsafe
 throttle low before flying. `f`/`F` remain the PPM diagnostics; `D` is the DSM2 diagnostic.
 
+**Binding an external remote.** A satellite that came with a receiver (an external or B/R/L
+remote) cannot complete a bind on its own: the internal/master receiver negotiates the bind
+with the transmitter. Put it in bind mode from the CYD and the LED will flash, but nothing
+completes because no internal remote answers. Bind it through its receiver once, then connect
+it to the CYD. The CYD `B` pulses are for a satellite that can act as the internal/A remote.
+
+**Centre trim.** The DSM2 centre is the transmitter's servo centre; trims or subtrim can leave
+an axis a few units off. Centre the sticks and type `C` - the CYD stores the AIL/ELE/RUD
+centre trim (throttle is untouched). `a` shows the trimmed values; `C` again after changing the
+transmitter trim.
+
 ## Controls
 
 - **Touch**: tap menu items; drag up/down in lists; the game's own UI is used.
 - **BOOT** (GPIO 0): EXIT / back / pause.
 - The game starts in its own menu after boot.
 - `u` on the serial console opens touch calibration (three taps); `a` opens the channel
-  mapping (S.Bus, PPM or DSM2 channels to ail/ele/thr/rud, invert, saved to NVS).
+  mapping (S.Bus, PPM or DSM2 channels to ail/ele/thr/rud, invert, saved to NVS). With the
+  sticks centred, `C` captures the AIL/ELE/RUD centre trim (throttle is never trimmed).
 
 ## Build
 

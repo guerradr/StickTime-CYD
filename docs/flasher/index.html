@@ -195,8 +195,9 @@
   <p>A DSM2 satellite is bound with the development build: <code>M</code> selects DSM2,
     <code>B</code> starts a 5 s bind window (power-cycle the satellite's 3.3 V wire during it),
     then power the transmitter in bind mode. A satellite bound through a DSM2 receiver also
-    works. The release build has no serial setup commands; it uses the mode already selected in
-    NVS.</p>
+    works (an external remote must be bound that way). With the sticks centred,
+    <code>C</code> stores the AIL/ELE/RUD centre trim. The release build has no serial setup
+    commands; it uses the mode and trims already selected in NVS.</p>
 
   <details>
     <summary>Manual flashing with esptool</summary>

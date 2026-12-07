@@ -32,6 +32,9 @@ typedef struct {
   uint32_t frames;
   uint32_t errors;
   uint32_t resync;             /* bytes shifted to find the packet boundary */
+  uint32_t polls;              /* dsm_poll() calls */
+  uint32_t bytes;              /* bytes consumed by the parser */
+  int buflen;                  /* bytes left in the parser buffer */
   uint16_t fades;
   uint32_t last_ms;
 } dsm_state;

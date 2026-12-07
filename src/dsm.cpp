@@ -88,6 +88,7 @@ void dsm_bind(int pulses, int seconds) {
   digitalWrite(DSM_PIN, HIGH);
   Serial.printf("[dsm] bind: %d pulses, %d s window\n", pulses, seconds);
   Serial.println("[dsm] power-cycle the satellite NOW (unplug/replug its 3.3 V wire)");
+  Serial.println("[dsm] if the LED flashes but never completes, bind it through its receiver (external remote)");
 
   const uint32_t t0 = millis();
   while (millis() - t0 < (uint32_t)seconds * 1000) {
@@ -108,9 +109,13 @@ void dsm_bind(int pulses, int seconds) {
 
 bool dsm_poll(dsm_state *s) {
   bool got = false;
+  s->polls++;
 
   for (;;) {
-    while (len < (int)sizeof(buf) && Serial1.available() > 0) buf[len++] = (uint8_t)Serial1.read();
+    while (len < (int)sizeof(buf) && Serial1.available() > 0) {
+      buf[len++] = (uint8_t)Serial1.read();
+      s->bytes++;
+    }
     if (len < 16) break;
 
     const bool ok1024 = ids_ok(buf, false);
@@ -140,6 +145,7 @@ bool dsm_poll(dsm_state *s) {
     got = true;
   }
 
+  s->buflen = len;
   if (s->valid && (millis() - s->last_ms) >= 100) s->valid = false;
   return got;
 }

@@ -173,6 +173,7 @@ static dsm_state g_dsm;
 /* ---------------------------------------------------------------- axis setup (S.Bus mapping) */
 static uint8_t axisCh[4] = {0, 1, 2, 3};   /* ail, ele, thr, rud: S.Bus channel index */
 static uint8_t axisInv[4] = {0, 0, 0, 0};
+static int16_t axisTrim[4] = {0, 0, 0, 0}; /* centre trim in game units (throttle stays 0) */
 static uint8_t inputMode = 0;              /* 0 = PPM, 1 = DSM2 satellite (both on GPIO 27) */
 static Preferences axisPrefs;
 
@@ -184,6 +185,8 @@ static void axisLoad() {
     axisCh[i] = (uint8_t)axisPrefs.getUChar(k, (uint8_t)i);
     snprintf(k, sizeof k, "i%d", i);
     axisInv[i] = (uint8_t)axisPrefs.getUChar(k, 0);
+    snprintf(k, sizeof k, "t%d", i);
+    axisTrim[i] = (int16_t)axisPrefs.getInt(k, 0);
     if (axisCh[i] > 15) axisCh[i] = (uint8_t)i;
   }
   inputMode = axisPrefs.getUChar("mode", 0);
@@ -197,12 +200,18 @@ static void axisSave() {
     axisPrefs.putUChar(k, axisCh[i]);
     snprintf(k, sizeof k, "i%d", i);
     axisPrefs.putUChar(k, axisInv[i]);
+    snprintf(k, sizeof k, "t%d", i);
+    axisPrefs.putInt(k, axisTrim[i]);
   }
 }
 
 static int axisStick(uint16_t ch, int i) {
-  const int v = sbus_map(ch);
-  return axisInv[i] ? -v : v;
+  int v = sbus_map(ch);
+  if (axisInv[i]) v = -v;
+  v -= axisTrim[i];
+  if (v < -1024) v = -1024;
+  if (v > 1024) v = 1024;
+  return v;
 }
 
 static uint16_t ppmBuf[16];
@@ -281,6 +290,9 @@ static void axisDraw(int sel) {
     char b[48];
     int v = ch ? sbus_map(ch[axisCh[i]]) : 0;
     if (axisInv[i]) v = -v;
+    v -= axisTrim[i];
+    if (v < -1024) v = -1024;
+    if (v > 1024) v = 1024;
     snprintf(b, sizeof b, "%-3s  CH%2u  %-3s %5d", nm[i], (unsigned)axisCh[i] + 1,
              axisInv[i] ? "inv" : "", v);
     tft.setTextColor(i == sel ? TFT_WHITE : TFT_LIGHTGREY, i == sel ? TFT_NAVY : TFT_BLACK);
@@ -1181,7 +1193,7 @@ void setup() {
   Serial.println("=== StickTime CYD M0 ===");
   Serial.printf("chip=%s cores=%d cpu=%u MHz flash=%u MB\n", ESP.getChipModel(),
                 ESP.getChipCores(), getCpuFrequencyMhz(), ESP.getFlashChipSize() / (1024 * 1024));
-  Serial.println("commands: i=invert r=bars h=heap p=play g=test d=dump a=axes f=ppm F=ppm-reset M=input B/N/X=DSM-bind D=DSM2 R=DSM-raw");
+  Serial.println("commands: i=invert r=bars h=heap p=play g=test d=dump a=axes f=ppm F=ppm-reset M=input B/N/X=DSM-bind D=DSM2 C=trim R=DSM-raw");
 
   reportHeap("boot");
   checkBlobHeader();
@@ -1560,6 +1572,8 @@ void loop() {
                     g_dsm.hi_res ? 2048u : 1024u,
                     (unsigned)g_dsm.frames, (unsigned)g_dsm.errors, (unsigned)g_dsm.resync,
                     g_dsm.fades, g_dsm.valid ? (unsigned)(millis() - g_dsm.last_ms) : 0);
+      Serial.printf("[dsm] polls=%u bytes=%u buf=%d\n",
+                    (unsigned)g_dsm.polls, (unsigned)g_dsm.bytes, g_dsm.buflen);
       Serial.print("[dsm] ch:");
       for (int i = 0; i < 16; i++) Serial.printf(" %u", g_dsm.ch[i]);
       Serial.println();
@@ -1573,6 +1587,23 @@ void loop() {
                       axisStick(dch[axisCh[2]], 2), axisStick(dch[axisCh[3]], 3));
       } else {
         Serial.println("[input] source=none");
+      }
+    } else if (c == 'C') {
+      InputSource csrc;
+      bool cfs = false;
+      const uint16_t* cch = input_channels(&csrc, &cfs);
+      if (!cch || cfs) {
+        Serial.println("[input] no healthy channels; centre the sticks and try again");
+      } else {
+        for (int i = 0; i < 4; i++) {
+          if (i == 2) { axisTrim[i] = 0; continue; }   /* never trim the throttle */
+          int v = sbus_map(cch[axisCh[i]]);
+          if (axisInv[i]) v = -v;
+          axisTrim[i] = (int16_t)v;
+        }
+        axisSave();
+        Serial.printf("[input] trim saved: AIL=%d ELE=%d RUD=%d (throttle untouched)\n",
+                      axisTrim[0], axisTrim[1], axisTrim[3]);
       }
     } else if (c == 'R') {
       if (inputMode != 1) Serial.println("[dsm] select DSM2 first with M");

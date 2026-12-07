@@ -1451,10 +1451,10 @@ void loop() {
       ppm_stats_t st;
       ppm_stats(&st);
       Serial.printf("[ppm] pin=%d edges=%u frames=%u npulses=%d nframe=%d age=%u last=%uus gap=%uus "
-                    "min=%u max=%u center=%u\n",
+                    "min=%u max=%u center=%u locked=%d\n",
                     PPM_PIN, (unsigned)st.edges, (unsigned)st.frames, st.npulses, st.nframe,
                     (unsigned)st.age_ms, (unsigned)st.last_width, (unsigned)st.last_gap,
-                    st.min_us, st.max_us, st.center_us);
+                    st.min_us, st.max_us, st.center_us, st.center_locked);
       {
         InputSource asrc;
         bool afs = false;

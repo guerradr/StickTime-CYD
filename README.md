@@ -38,8 +38,9 @@ The receiver used during development: FrSky XM+, powered at 5 V.
 
 PPM is decoded on GPIO 27 (0.6-2.2 ms pulses, sync gap > 2.3 ms, 3.3 V logic, common ground;
 use a 1 k/2 k divider for a 5 V source). The decoder measures both signal levels, so positive-
-and negative-shift trainer outputs both work, and it infers the stick centre from the observed
-endpoints - a 700-1700 us trainer stream and a 1000-2000 us receiver both map correctly.
+and negative-shift trainer outputs both work, and it calibrates the stick centre once from the
+observed endpoints (then keeps it fixed) - a 700-1700 us trainer stream and a 1000-2000 us
+receiver both map correctly.
 PPM is selected automatically when S.Bus has no fresh frames. Tested on 2026-12-07 with a
 12-channel trainer output; the development build's `f` command prints the counters, raw pulse
 widths and a 30 ms pin sample.

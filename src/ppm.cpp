@@ -26,6 +26,7 @@ static volatile uint32_t last_gap = 0;
 static volatile uint16_t obs_min = 0xFFFF;
 static volatile uint16_t obs_max = 0;
 static volatile uint16_t center_us = 1500;   /* standard PPM centre; adapted to the stream */
+static volatile bool center_locked = false;  /* freeze the first confident calibration */
 
 static uint16_t IRAM_ATTR to_sbus(uint32_t us) {
   /* map centre-500 us -> 172, centre -> 992, centre+500 us -> 1811.  The centre is inferred
@@ -57,11 +58,13 @@ static void IRAM_ATTR ppm_isr() {
       const uint16_t lo = obs_min;
       const uint16_t hi = obs_max;
       const uint32_t mid = ((uint32_t)lo + hi) / 2;
-      /* Infer the stick centre from the endpoints (700..1700 and 1000..2000 are both
-       * common).  A single channel at 687 must not drag the centre down, hence the
-       * plausible-centre window. */
-      if (lo != 0xFFFF && mid >= 800 && mid <= 1800 && (uint32_t)hi - lo <= 1200) {
+      const uint32_t span = (uint32_t)hi - lo;
+      /* Infer the stick centre from the endpoints once, then freeze it: a stick that later
+       * reaches a new endpoint must not shift the centre under the pilot's thumbs. */
+      if (!center_locked && lo != 0xFFFF && span >= 850 && span <= 1200 &&
+          mid >= 800 && mid <= 1800) {
         center_us = (uint16_t)mid;
+        center_locked = true;
       }
       seq++;
       for (int i = 0; i < npulses; i++) {
@@ -136,6 +139,7 @@ void ppm_stats(ppm_stats_t *out) {
   out->min_us = (obs_min == 0xFFFF) ? 0 : obs_min;
   out->max_us = obs_max;
   out->center_us = center_us;
+  out->center_locked = center_locked ? 1 : 0;
   const uint32_t ms = frame_ms;
   out->age_ms = ms ? (millis() - ms) : 0;
   out->npulses = npulses;

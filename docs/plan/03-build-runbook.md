@@ -483,7 +483,9 @@ commands, and optionally overlapping the display with the next Lua frame for 30 
   with a CHANGE interrupt. The decoder measures both signal levels (0.6-2.2 ms pulses, sync gap
   > 2.3 ms), so positive- and negative-shift outputs work, and infers the stick centre from the
   observed endpoints; a 12-channel trainer port that output 687..1716 us pulses centred at
-  ~1200 us mapped to S.Bus units correctly (mapped sticks at rest: 5, 8, -1024, 7). It is
+  ~1200 us mapped to S.Bus units correctly (mapped sticks at rest: within ~20 units of centre,
+  throttle -1024). The centre is calibrated once from the first full span and then frozen, so a
+  stick reaching a new endpoint later cannot shift it under the pilot's thumbs. It is
   selected automatically whenever S.Bus has no fresh frames, and a 120 ms silence is treated as
   signal loss (hold sticks + banner). The first version decoded frames but the game loop and the
   axis page still read `g_sbus` directly, so nothing moved; both now use `input_channels()`

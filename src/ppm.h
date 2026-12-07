@@ -33,6 +33,7 @@ typedef struct {
   uint16_t min_us;      /* shortest channel pulse seen (the low endpoint) */
   uint16_t max_us;      /* longest channel pulse seen (the high endpoint) */
   uint16_t center_us;   /* inferred stick centre (default 1500) */
+  uint8_t center_locked;/* 1 once the centre was calibrated from a full span */
   int npulses;          /* pulses captured for the frame in progress */
   int nframe;           /* channels in the last published frame */
 } ppm_stats_t;

@@ -29,6 +29,3 @@ desktop.ini
 # build artifacts
 /tools/*.exe
 /tools/*.pdb
-
-# CI needs a token with the 'workflow' scope; enable it and remove this line to push the workflow
-.github/workflows/

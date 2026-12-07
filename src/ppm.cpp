@@ -89,7 +89,9 @@ static void IRAM_ATTR ppm_isr() {
 }
 
 void ppm_begin(int pin) {
-  pinMode(pin, INPUT_PULLDOWN);
+  /* A pull-up also reads open-collector trainer outputs (JR/DSC); a push-pull source
+   * such as the FrSky X-Lite drives the line either way. */
+  pinMode(pin, INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(pin), ppm_isr, CHANGE);
   Serial.printf("[ppm] GPIO %d, pulses 0.6-2.2 ms, sync >2.3 ms, both polarities\n", pin);
 }

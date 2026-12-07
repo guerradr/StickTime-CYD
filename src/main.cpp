@@ -25,6 +25,7 @@ extern "C" {
 #include "plat.h"
 #include "sbus.h"
 #include "ppm.h"
+#include "dsm.h"
 #include "lua.h"
 #include "lauxlib.h"
 #include "lualib.h"
@@ -167,10 +168,12 @@ static float fpsValue = 0;
 static uint32_t fpsCount = 0, fpsT0 = 0;
 
 static sbus_state g_sbus;
+static dsm_state g_dsm;
 
 /* ---------------------------------------------------------------- axis setup (S.Bus mapping) */
 static uint8_t axisCh[4] = {0, 1, 2, 3};   /* ail, ele, thr, rud: S.Bus channel index */
 static uint8_t axisInv[4] = {0, 0, 0, 0};
+static uint8_t inputMode = 0;              /* 0 = PPM, 1 = DSM2 satellite (both on GPIO 27) */
 static Preferences axisPrefs;
 
 static void axisLoad() {
@@ -183,6 +186,8 @@ static void axisLoad() {
     axisInv[i] = (uint8_t)axisPrefs.getUChar(k, 0);
     if (axisCh[i] > 15) axisCh[i] = (uint8_t)i;
   }
+  inputMode = axisPrefs.getUChar("mode", 0);
+  if (inputMode > 1) inputMode = 0;
 }
 
 static void axisSave() {
@@ -210,15 +215,26 @@ static const uint16_t* ppm_channels() {
   return ppmBuf;
 }
 
-/* the active stick source: S.Bus while its frames are fresh, otherwise PPM */
-enum InputSource : uint8_t { INPUT_NONE, INPUT_SBUS, INPUT_PPM };
+static uint16_t dsmBuf[16];
 
-static const char* input_name(InputSource s) {
-  return s == INPUT_SBUS ? "S.Bus" : s == INPUT_PPM ? "PPM" : "none";
+/* DSM2 satellite channels (already AETR in 0..3); NULL when no recent packet */
+static const uint16_t* dsm_channels() {
+  int n = dsm_frame(&g_dsm, dsmBuf, 16);
+  if (n <= 0) return nullptr;
+  for (int i = n; i < 16; i++) dsmBuf[i] = 992;
+  return dsmBuf;
 }
 
-/* healthy S.Bus first, then PPM; a failsafe S.Bus frame is returned only so the banner can
- * say FAILSAFE (PPM, if present, takes over from a receiver in failsafe). */
+/* the active stick source: S.Bus while its frames are fresh, otherwise the selected
+ * GPIO 27 source (PPM trainer or DSM2 satellite; they share the pin) */
+enum InputSource : uint8_t { INPUT_NONE, INPUT_SBUS, INPUT_PPM, INPUT_DSM };
+
+static const char* input_name(InputSource s) {
+  return s == INPUT_SBUS ? "S.Bus" : s == INPUT_PPM ? "PPM" : s == INPUT_DSM ? "DSM2" : "none";
+}
+
+/* healthy S.Bus first, then the selected GPIO 27 source; a failsafe S.Bus frame is
+ * returned only so the banner can say FAILSAFE (the other source takes over if present). */
 static const uint16_t* input_channels(InputSource* src, bool* failsafe) {
   if (src) *src = INPUT_NONE;
   if (failsafe) *failsafe = false;
@@ -229,13 +245,21 @@ static const uint16_t* input_channels(InputSource* src, bool* failsafe) {
     return g_sbus.ch;
   }
 
-  const uint16_t* p = ppm_channels();
-  if (p) {
-    if (src) *src = INPUT_PPM;
-    return p;
+  if (inputMode == 1) {
+    const uint16_t* d = dsm_channels();
+    if (d) {
+      if (src) *src = INPUT_DSM;
+      return d;
+    }
+  } else {
+    const uint16_t* p = ppm_channels();
+    if (p) {
+      if (src) *src = INPUT_PPM;
+      return p;
+    }
   }
 
-  if (sbusFresh) {                 /* the receiver is in failsafe and PPM is quiet */
+  if (sbusFresh) {                 /* the receiver is in failsafe and the other source is quiet */
     if (src) *src = INPUT_SBUS;
     if (failsafe) *failsafe = true;
     return g_sbus.ch;
@@ -250,7 +274,7 @@ static void axisDraw(int sel) {
   const uint16_t* ch = input_channels(&src, &failsafe);
   tft.fillScreen(TFT_BLACK);
   tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  tft.drawString("Axis setup (S.Bus / PPM)", 6, 4, 2);
+  tft.drawString("Axis setup (S.Bus/PPM/DSM2)", 6, 4, 2);
   for (int i = 0; i < 4; i++) {
     const int y = 34 + i * 30;
     if (i == sel) tft.fillRect(2, y - 2, 316, 26, TFT_NAVY);
@@ -286,6 +310,7 @@ static bool axisTap(int* tx, int* ty) {
   const uint32_t t0 = millis();
   while (millis() - t0 < 250) {
     sbus_poll(&g_sbus);
+    if (inputMode == 1) dsm_poll(&g_dsm);
     const bool d = touch.touched();
     if (d) {
       const TS_Point p = touch.getPoint();
@@ -1127,6 +1152,12 @@ static void gameFrameStep() {
       Serial.printf("[ppm] edges=%u frames=%u ch=%d age=%u last=%uus\n",
                     (unsigned)ps.edges, (unsigned)ps.frames, ps.nframe,
                     (unsigned)ps.age_ms, (unsigned)ps.last_width);
+      if (inputMode == 1) {
+        Serial.printf("[dsm] valid=%d system=0x%02X frames=%u errors=%u age=%u\n",
+                      g_dsm.valid ? 1 : 0, g_dsm.system, (unsigned)g_dsm.frames,
+                      (unsigned)g_dsm.errors,
+                      g_dsm.valid ? (unsigned)(millis() - g_dsm.last_ms) : 0);
+      }
     }
   }
 
@@ -1150,7 +1181,7 @@ void setup() {
   Serial.println("=== StickTime CYD M0 ===");
   Serial.printf("chip=%s cores=%d cpu=%u MHz flash=%u MB\n", ESP.getChipModel(),
                 ESP.getChipCores(), getCpuFrequencyMhz(), ESP.getFlashChipSize() / (1024 * 1024));
-  Serial.println("commands: i=invert  r=bars  h=heap  p=play (menu)  g=headless test  d=dump frame  a=axes  f=ppm  F=ppm reset");
+  Serial.println("commands: i=invert r=bars h=heap p=play g=test d=dump a=axes f=ppm F=ppm-reset M=input B/N/X=DSM-bind D=DSM2");
 
   reportHeap("boot");
   checkBlobHeader();
@@ -1206,7 +1237,6 @@ void setup() {
   touchQ = xQueueCreate(8, sizeof(TouchMsg));
   if (touchQ) xTaskCreatePinnedToCore(touchPollTask, "touch", 2048, nullptr, 2, nullptr, 0);
   Serial.println("[touch] XPT2046 started");
-  ppm_begin(PPM_PIN);   /* the decoder prints its own line */
 
   // M5: the speaker on GPIO 26 (LEDC channel 0) and the RGB LED for haptics
   pinMode(4, OUTPUT); pinMode(16, OUTPUT); pinMode(17, OUTPUT);
@@ -1227,6 +1257,14 @@ void setup() {
   memset(&g_sbus, 0, sizeof g_sbus);
   // (the touch task starts Serial2 on core 0)
   axisLoad();
+  memset(&g_dsm, 0, sizeof g_dsm);
+  if (inputMode == 1) {
+    dsm_begin();                 /* GPIO 27, UART1 */
+  } else {
+    ppm_begin(PPM_PIN);          /* GPIO 27, edge interrupt */
+  }
+  Serial.printf("[input] mode=%s on GPIO %d\n",
+                inputMode ? "DSM2 satellite" : "PPM trainer", inputMode ? DSM_PIN : PPM_PIN);
   pinMode(0, INPUT_PULLUP);        // BOOT = EXIT/pause while flying
   Serial.println("[sbus] UART2 100000 8E2 inverted on GPIO 22");
 
@@ -1243,6 +1281,7 @@ void loop() {
   static uint32_t lastReport = 0;
   const uint32_t now = millis();
 
+  if (inputMode == 1) dsm_poll(&g_dsm);
   pumpTouch();
   audioTick();
   {
@@ -1497,6 +1536,43 @@ void loop() {
     } else if (c == 'F') {
       ppm_reset_calibration();
       Serial.println("[ppm] centre reset; keep the sticks centred while the endpoints are seen");
+    } else if (c == 'M') {
+      inputMode = inputMode ? 0 : 1;
+      axisPrefs.putUChar("mode", inputMode);
+      axisPrefs.end();
+      Serial.printf("[input] mode saved: %s; restarting...\n",
+                    inputMode ? "DSM2 satellite" : "PPM trainer");
+      Serial.flush();
+      delay(100);
+      ESP.restart();
+    } else if (c == 'B' || c == 'N' || c == 'X') {
+      if (inputMode != 1) {
+        Serial.println("[dsm] select DSM2 first with M");
+      } else {
+        const int pulses = (c == 'B') ? 3 : (c == 'N') ? 5 : 9;
+        Serial.printf("[dsm] %d pulses (%s)\n", pulses,
+                      c == 'B' ? "DSM2 22ms" : c == 'N' ? "DSM2 11ms" : "DSMX 11ms");
+        dsm_bind(pulses, 5);
+      }
+    } else if (c == 'D') {
+      Serial.printf("[dsm] mode=%s valid=%d system=0x%02X frames=%u errors=%u fades=%u age=%u\n",
+                    inputMode ? "DSM2" : "PPM", g_dsm.valid, g_dsm.system,
+                    (unsigned)g_dsm.frames, (unsigned)g_dsm.errors, g_dsm.fades,
+                    g_dsm.valid ? (unsigned)(millis() - g_dsm.last_ms) : 0);
+      Serial.print("[dsm] ch:");
+      for (int i = 0; i < 16; i++) Serial.printf(" %u", g_dsm.ch[i]);
+      Serial.println();
+      InputSource dsrc;
+      bool dfs = false;
+      const uint16_t* dch = input_channels(&dsrc, &dfs);
+      if (dch) {
+        Serial.printf("[input] source=%s failsafe=%d mapped=%d,%d,%d,%d\n",
+                      input_name(dsrc), dfs ? 1 : 0,
+                      axisStick(dch[axisCh[0]], 0), axisStick(dch[axisCh[1]], 1),
+                      axisStick(dch[axisCh[2]], 2), axisStick(dch[axisCh[3]], 3));
+      } else {
+        Serial.println("[input] source=none");
+      }
     } else if (c == 'a') {
       axisPage();
     } else if (c == 'e') {

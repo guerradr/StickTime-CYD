@@ -28,7 +28,8 @@ only needs GitHub Pages enabled once under **Settings -> Pages -> Source: GitHub
 | 5 V | receiver 5 V | the board is powered over USB |
 | GND | receiver GND | common ground |
 | GPIO 22 | receiver S.Bus signal | 100000 baud, 8E2, inverted in software |
-| GPIO 27 | optional PPM (trainer output) | tested with a 12-channel trainer port |
+| GPIO 27 | PPM trainer **or** DSM2 satellite data | shared input; selected with `M` |
+| 3.3 V / GND | DSM2 satellite power | orange 3.3 V, black GND, 20 mA max |
 | touch panel | - | XPT2046 on its own SPI bus (25/32/39, CS 33, IRQ 36) |
 | microSD | - | not used by this build (see below) |
 
@@ -45,13 +46,38 @@ PPM is selected automatically when S.Bus has no fresh frames. Tested on 2026-12-
 12-channel trainer output; the development build's `f` command prints the counters, raw pulse
 widths and a 30 ms pin sample, and `F` resets the centre calibration.
 
+### DSM2 satellite (optional, shares GPIO 27)
+
+A Spektrum DSM2/DSMX satellite (remote receiver) can be used instead of PPM. It is a 3-wire
+3.3 V device: orange = 3.3 V (20 mA max), black = GND, grey = data. Connect the data wire to
+GPIO 27 and do not connect the PPM source at the same time.
+
+The satellite and PPM share one pin, so the development build selects the active source with
+the `M` command (saved in NVS, the board restarts). The release build has no serial commands:
+select DSM2 and bind with the development build once, then flash the release; the setting and
+the satellite's bind survive.
+
+Bind procedure (development build):
+
+1. Connect the satellite to 3.3 V, GND and GPIO 27.
+2. Type `M` to select `DSM2 satellite`; the board restarts.
+3. Type `B` (DSM2 22 ms, 3 pulses). The CYD prints a 5 s bind window - power-cycle the
+   satellite's 3.3 V wire during it. `N` uses 5 pulses (DSM2 11 ms) and `X` uses 9 (DSMX 11 ms)
+   if the first one does not bind.
+4. Wait for `[dsm] listening`, then put the transmitter in bind mode.
+5. Type `D` to print the packet counters and mapped sticks. The satellite LED goes solid when
+   the link is up.
+
+The decoder reads the Spektrum channel IDs and publishes AETR in channels 1-4, so the default
+axis mapping works. `f`/`F` remain the PPM diagnostics; `D` is the DSM2 diagnostic.
+
 ## Controls
 
 - **Touch**: tap menu items; drag up/down in lists; the game's own UI is used.
 - **BOOT** (GPIO 0): EXIT / back / pause.
 - The game starts in its own menu after boot.
 - `u` on the serial console opens touch calibration (three taps); `a` opens the channel
-  mapping (S.Bus or PPM channels to ail/ele/thr/rud, invert, saved to NVS).
+  mapping (S.Bus, PPM or DSM2 channels to ail/ele/thr/rud, invert, saved to NVS).
 
 ## Build
 

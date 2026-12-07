@@ -492,6 +492,20 @@ commands, and optionally overlapping the display with the next Lua frame for 30 
   (`gameFrameStep`, `presentFrame`, `displayTask`, `axisDraw`). Serial `f` prints the edge/frame
   counters, raw pulse widths, the inferred centre and a 30 ms pin sample; `F` resets the centre
   calibration. 3.3 V logic, common ground; use a 1 k/2 k divider for a 5 V trainer output.
+- **DSM2 satellite (GPIO 27, 2026-12-07):** `src\dsm.cpp` reads a Spektrum DSM2/DSMX
+  satellite as an alternative to PPM. It uses UART1 at 115200 8N1 on GPIO 27 (the same pin as
+  PPM), parses the 16-byte packets (system byte, seven channel-id/position words), converts the
+  1024/2048 positions to S.Bus units and publishes AETR in channels 1-4. `M` selects PPM or
+  DSM2 and stores the choice in NVS; the board restarts. Bind uses the Spektrum pulse method
+  (`B` = 3 pulses for DSM2/22 ms, `N` = 5 for DSM2/11 ms, `X` = 9 for DSMX/11 ms) for a 5 s
+  window; the satellite's 3.3 V has to be power-cycled during the window, then the transmitter
+  is put in bind mode. `D` prints the packet counters and mapped sticks. Mode switching and the
+  boot path were tested without a satellite; the actual bind is pending hardware.
+- **JR X9303 DSC port (2026-12-07):** the X9303's trainer jack is a DSC slave port, not a live
+  PPM output. It only outputs when the trainer menu is set to SLAVE, the transmitter is switched
+  off with a charged battery, and the DSC cord is plugged in. With the radio connected directly
+  to GPIO 27 the line stayed at 0 V (0 edges in the 30 ms probe), so the satellite route above is
+  preferred for the X9303; a DSM2 receiver with PPM output would also work.
 - **Overclocking:** the ESP32 is rated at 240 MHz (the build already runs it there); 320 MHz is
   an unofficial PLL hack that the Arduino API refuses and that only speeds the Lua half
   (~20-25 %), leaving the 27 ms display untouched. It cannot reach 30 fps and risks stability,

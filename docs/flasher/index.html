@@ -184,13 +184,19 @@
   <p>Wire the receiver to the board and power it up:</p>
   <ul>
     <li><strong>GPIO 22</strong> &larr; S.Bus signal (3.3 V, inverted in software)</li>
-    <li><strong>GPIO 27</strong> &larr; optional PPM trainer input (tested with a 12-channel
-      trainer port)</li>
+    <li><strong>GPIO 27</strong> &larr; PPM trainer <em>or</em> DSM2 satellite data (one at a time;
+      select with <code>M</code> in the development build)</li>
+    <li><strong>3.3 V / GND</strong> &larr; DSM2 satellite power (orange/black, 20 mA max)</li>
     <li><strong>5 V / GND</strong> &larr; receiver power, common ground</li>
   </ul>
   <p>Tap through the game's menu with the touchscreen; <strong>BOOT</strong> is EXIT / pause.
     The on-screen channel page (<code>a</code> on the serial console in the development build)
-    maps S.Bus or PPM channels.</p>
+    maps S.Bus, PPM or DSM2 channels.</p>
+  <p>A DSM2 satellite is bound with the development build: <code>M</code> selects DSM2,
+    <code>B</code> starts a 5 s bind window (power-cycle the satellite's 3.3 V wire during it),
+    then power the transmitter in bind mode. A satellite bound through a DSM2 receiver also
+    works. The release build has no serial setup commands; it uses the mode already selected in
+    NVS.</p>
 
   <details>
     <summary>Manual flashing with esptool</summary>

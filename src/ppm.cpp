@@ -130,6 +130,15 @@ int ppm_raw_frame(uint16_t *out, int max) {
   return n;
 }
 
+void ppm_reset_calibration(void) {
+  noInterrupts();
+  obs_min = 0xFFFF;
+  obs_max = 0;
+  center_us = 1500;
+  center_locked = false;
+  interrupts();
+}
+
 void ppm_stats(ppm_stats_t *out) {
   if (!out) return;
   out->edges = edges;

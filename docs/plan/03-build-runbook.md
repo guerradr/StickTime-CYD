@@ -490,8 +490,8 @@ commands, and optionally overlapping the display with the next Lua frame for 30 
   signal loss (hold sticks + banner). The first version decoded frames but the game loop and the
   axis page still read `g_sbus` directly, so nothing moved; both now use `input_channels()`
   (`gameFrameStep`, `presentFrame`, `displayTask`, `axisDraw`). Serial `f` prints the edge/frame
-  counters, raw pulse widths, the inferred centre and a 30 ms pin sample. 3.3 V logic, common
-  ground; use a 1 k/2 k divider for a 5 V trainer output.
+  counters, raw pulse widths, the inferred centre and a 30 ms pin sample; `F` resets the centre
+  calibration. 3.3 V logic, common ground; use a 1 k/2 k divider for a 5 V trainer output.
 - **Overclocking:** the ESP32 is rated at 240 MHz (the build already runs it there); 320 MHz is
   an unofficial PLL hack that the Arduino API refuses and that only speeds the Lua half
   (~20-25 %), leaving the 27 ms display untouched. It cannot reach 30 fps and risks stability,

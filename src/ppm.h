@@ -46,6 +46,8 @@ int ppm_frame(uint16_t *out, int max);
 /* copy the last complete frame's raw pulse widths in us; returns the channel count */
 int ppm_raw_frame(uint16_t *out, int max);
 void ppm_stats(ppm_stats_t *out);
+/* forget the inferred centre and observe the stream again (e.g. after changing the radio) */
+void ppm_reset_calibration(void);
 
 #ifdef __cplusplus
 }

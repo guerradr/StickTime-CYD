@@ -1150,7 +1150,7 @@ void setup() {
   Serial.println("=== StickTime CYD M0 ===");
   Serial.printf("chip=%s cores=%d cpu=%u MHz flash=%u MB\n", ESP.getChipModel(),
                 ESP.getChipCores(), getCpuFrequencyMhz(), ESP.getFlashChipSize() / (1024 * 1024));
-  Serial.println("commands: i=invert  r=bars  h=heap  p=play (menu)  g=headless test  d=dump frame");
+  Serial.println("commands: i=invert  r=bars  h=heap  p=play (menu)  g=headless test  d=dump frame  a=axes  f=ppm  F=ppm reset");
 
   reportHeap("boot");
   checkBlobHeader();
@@ -1494,6 +1494,9 @@ void loop() {
       Serial.printf("[ppm] probe: %d edges\n", ne);
       for (int i = 0; i < ne; i++) Serial.printf("%c%u ", lv[i], (unsigned)dur[i]);
       Serial.println();
+    } else if (c == 'F') {
+      ppm_reset_calibration();
+      Serial.println("[ppm] centre reset; keep the sticks centred while the endpoints are seen");
     } else if (c == 'a') {
       axisPage();
     } else if (c == 'e') {

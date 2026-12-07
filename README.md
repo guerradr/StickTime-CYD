@@ -43,7 +43,7 @@ observed endpoints (then keeps it fixed) - a 700-1700 us trainer stream and a 10
 receiver both map correctly.
 PPM is selected automatically when S.Bus has no fresh frames. Tested on 2026-12-07 with a
 12-channel trainer output; the development build's `f` command prints the counters, raw pulse
-widths and a 30 ms pin sample.
+widths and a 30 ms pin sample, and `F` resets the centre calibration.
 
 ## Controls
 

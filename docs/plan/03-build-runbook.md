@@ -494,13 +494,22 @@ commands, and optionally overlapping the display with the next Lua frame for 30 
   calibration. 3.3 V logic, common ground; use a 1 k/2 k divider for a 5 V trainer output.
 - **DSM2 satellite (GPIO 27, 2026-12-07):** `src\dsm.cpp` reads a Spektrum DSM2/DSMX
   satellite as an alternative to PPM. It uses UART1 at 115200 8N1 on GPIO 27 (the same pin as
-  PPM), parses the 16-byte packets (system byte, seven channel-id/position words), converts the
-  1024/2048 positions to S.Bus units and publishes AETR in channels 1-4. `M` selects PPM or
-  DSM2 and stores the choice in NVS; the board restarts. Bind uses the Spektrum pulse method
-  (`B` = 3 pulses for DSM2/22 ms, `N` = 5 for DSM2/11 ms, `X` = 9 for DSMX/11 ms) for a 5 s
-  window; the satellite's 3.3 V has to be power-cycled during the window, then the transmitter
-  is put in bind mode. `D` prints the packet counters and mapped sticks. Mode switching and the
-  boot path were tested without a satellite; the actual bind is pending hardware.
+  PPM), parses the 16-byte packets (seven channel-id/position words), converts the 1024/2048
+  positions to S.Bus units and publishes AETR in channels 1-4. `M` selects PPM or DSM2 and
+  stores the choice in NVS; the board restarts. Bind uses the Spektrum pulse method (`B` = 3
+  pulses for DSM2/22 ms, `N` = 5 for DSM2/11 ms, `X` = 9 for DSMX/11 ms) for a 5 s window; the
+  satellite's 3.3 V has to be power-cycled during the window, then the transmitter is put in
+  bind mode. `D` prints the packet counters and mapped sticks. Mode switching and the boot path
+  were tested without a satellite; the actual bind is pending hardware.
+  A satellite bound through a separate receiver turned out to use the **external** packet
+  format (two fades bytes, no system byte) in **1024** mode:
+  `03 12 06 08 17 56 10 AA 0A 03 1A 02 00 A9 0D F3`. The first parser assumed internal/2048
+  and lost byte alignment, so `errors` climbed and the sticks were garbage. The parser now
+  slides one byte at a time until a packet has at least four distinct channel IDs, auto-detects
+  1024 versus 2048 from the IDs, and rescales the +/-100% servo range (170..854 / 341..1707)
+  to the game's full range. With the transmitter off the satellite sent its failsafe positions
+  (172,172,1667,960 -> -1024,-1024,853,-40) for ~1 s and then stopped; `errors=0`, `resync=2`
+  (startup alignment), and `frames` only advances while the transmitter is on.
 - **JR X9303 DSC port (2026-12-07):** the X9303's trainer jack is a DSC slave port, not a live
   PPM output. It only outputs when the trainer menu is set to SLAVE, the transmitter is switched
   off with a charged battery, and the DSC cord is plugged in. With the radio connected directly

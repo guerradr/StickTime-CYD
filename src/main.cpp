@@ -1153,9 +1153,9 @@ static void gameFrameStep() {
                     (unsigned)ps.edges, (unsigned)ps.frames, ps.nframe,
                     (unsigned)ps.age_ms, (unsigned)ps.last_width);
       if (inputMode == 1) {
-        Serial.printf("[dsm] valid=%d system=0x%02X frames=%u errors=%u age=%u\n",
-                      g_dsm.valid ? 1 : 0, g_dsm.system, (unsigned)g_dsm.frames,
-                      (unsigned)g_dsm.errors,
+        Serial.printf("[dsm] valid=%d system=0x%02X res=%u frames=%u errors=%u resync=%u age=%u\n",
+                      g_dsm.valid ? 1 : 0, g_dsm.system, g_dsm.hi_res ? 2048u : 1024u,
+                      (unsigned)g_dsm.frames, (unsigned)g_dsm.errors, (unsigned)g_dsm.resync,
                       g_dsm.valid ? (unsigned)(millis() - g_dsm.last_ms) : 0);
       }
     }
@@ -1181,7 +1181,7 @@ void setup() {
   Serial.println("=== StickTime CYD M0 ===");
   Serial.printf("chip=%s cores=%d cpu=%u MHz flash=%u MB\n", ESP.getChipModel(),
                 ESP.getChipCores(), getCpuFrequencyMhz(), ESP.getFlashChipSize() / (1024 * 1024));
-  Serial.println("commands: i=invert r=bars h=heap p=play g=test d=dump a=axes f=ppm F=ppm-reset M=input B/N/X=DSM-bind D=DSM2");
+  Serial.println("commands: i=invert r=bars h=heap p=play g=test d=dump a=axes f=ppm F=ppm-reset M=input B/N/X=DSM-bind D=DSM2 R=DSM-raw");
 
   reportHeap("boot");
   checkBlobHeader();
@@ -1555,10 +1555,11 @@ void loop() {
         dsm_bind(pulses, 5);
       }
     } else if (c == 'D') {
-      Serial.printf("[dsm] mode=%s valid=%d system=0x%02X frames=%u errors=%u fades=%u age=%u\n",
+      Serial.printf("[dsm] mode=%s valid=%d system=0x%02X res=%u frames=%u errors=%u resync=%u fades=%u age=%u\n",
                     inputMode ? "DSM2" : "PPM", g_dsm.valid, g_dsm.system,
-                    (unsigned)g_dsm.frames, (unsigned)g_dsm.errors, g_dsm.fades,
-                    g_dsm.valid ? (unsigned)(millis() - g_dsm.last_ms) : 0);
+                    g_dsm.hi_res ? 2048u : 1024u,
+                    (unsigned)g_dsm.frames, (unsigned)g_dsm.errors, (unsigned)g_dsm.resync,
+                    g_dsm.fades, g_dsm.valid ? (unsigned)(millis() - g_dsm.last_ms) : 0);
       Serial.print("[dsm] ch:");
       for (int i = 0; i < 16; i++) Serial.printf(" %u", g_dsm.ch[i]);
       Serial.println();
@@ -1573,6 +1574,9 @@ void loop() {
       } else {
         Serial.println("[input] source=none");
       }
+    } else if (c == 'R') {
+      if (inputMode != 1) Serial.println("[dsm] select DSM2 first with M");
+      else dsm_dump_raw(250);
     } else if (c == 'a') {
       axisPage();
     } else if (c == 'e') {

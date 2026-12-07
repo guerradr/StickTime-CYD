@@ -69,7 +69,13 @@ Bind procedure (development build):
    the link is up.
 
 The decoder reads the Spektrum channel IDs and publishes AETR in channels 1-4, so the default
-axis mapping works. `f`/`F` remain the PPM diagnostics; `D` is the DSM2 diagnostic.
+axis mapping works. It accepts both internal packets (system byte) and external packets (a
+satellite bound through a receiver, two fades bytes), auto-detects 1024 versus 2048 from the
+channel IDs and rescales the +/-100% servo range to the game's full stick range. `D` shows
+`res=1024` or `2048`, `errors` and `resync`; a couple of `resync` bytes at startup are normal.
+A satellite already bound through a receiver needs no `B` - just `M` and `D`. After the RF link
+is lost a satellite sends its failsafe channel values for about a second, so set the failsafe
+throttle low before flying. `f`/`F` remain the PPM diagnostics; `D` is the DSM2 diagnostic.
 
 ## Controls
 

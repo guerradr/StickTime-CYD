@@ -26,11 +26,12 @@ extern "C" {
 
 typedef struct {
   bool valid;                  /* a packet arrived within the timeout */
-  uint8_t system;              /* 0x01 DSM2/22 1024, 0x12 DSM2/11 2048,
-                                  0xA2 DSMX/22 2048, 0xB2 DSMX/11 2048 */
+  bool hi_res;                 /* true = 2048, false = 1024 */
+  uint8_t system;              /* 0x01/0x12/0xA2/0xB2 for an internal remote, 0 for external */
   uint16_t ch[DSM_MAX_CHANNELS]; /* S.Bus units; 0..3 are AETR (AIL,ELE,THR,RUD) */
   uint32_t frames;
   uint32_t errors;
+  uint32_t resync;             /* bytes shifted to find the packet boundary */
   uint16_t fades;
   uint32_t last_ms;
 } dsm_state;
@@ -44,6 +45,8 @@ void dsm_bind(int pulses, int seconds);
 bool dsm_poll(dsm_state *s);
 /* Copy the channels in S.Bus units; returns 16 when valid, 0 otherwise. */
 int dsm_frame(dsm_state *s, uint16_t *out, int max);
+/* Dump raw UART bytes as hex for diagnosing an unrecognised stream. */
+void dsm_dump_raw(int ms);
 
 #ifdef __cplusplus
 }

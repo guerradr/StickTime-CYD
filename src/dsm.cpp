@@ -4,25 +4,76 @@
 
 extern "C" {
 
-static uint8_t packet[16];
-static int fill = 0;
+static uint8_t buf[32];
+static int len = 0;
 static uint16_t rawCh[DSM_MAX_CHANNELS];   /* channel-id order, kept across packets */
 
-/* The satellite's 16-byte packet: one fades byte, one system byte, then seven
- * big-endian servo words.  A word carries the channel id and a 10/11-bit
- * position (see Spektrum "Remote Receiver Interfacing"). */
+/* Spektrum servo positions at +/-100% travel are about 170..854 in 1024 mode
+ * and 341..1707 in 2048 mode (the full 0..max range is +/-150%).  Map the
+ * +/-100% range to the game's full S.Bus range so the sticks reach the corners. */
 static inline uint16_t to_sbus(uint16_t pos, bool hi) {
-  uint32_t v = hi ? (172u + ((uint32_t)pos * 1639u + 1023u) / 2047u)
-                  : (172u + ((uint32_t)pos * 1639u + 511u) / 1023u);
+  int32_t v = hi ? (172 + ((int32_t)pos - 341) * 1639 / 1366)
+                 : (172 + ((int32_t)pos - 170) * 1639 / 684);
+  if (v < 172) v = 172;
   if (v > 1811) v = 1811;
   return (uint16_t)v;
+}
+
+/* A 16-byte packet carries seven channel words after its two header bytes.  The
+ * channel id is 4 bits in 2048 mode and 6 bits in 1024 mode.  A valid packet has
+ * at least four distinct ids; this also lets the parser resynchronise after a
+ * dropped byte, and tells 1024 packets from 2048 packets. */
+static bool ids_ok(const uint8_t *p, bool hi) {
+  bool seen[16] = {false};
+  int valid = 0;
+  for (int i = 0; i < 7; i++) {
+    const uint16_t w = ((uint16_t)p[2 + i * 2] << 8) | p[3 + i * 2];
+    const uint8_t id = hi ? (uint8_t)((w >> 11) & 0x0F) : (uint8_t)((w >> 10) & 0x3F);
+    if (id >= 16) continue;
+    if (seen[id]) return false;
+    seen[id] = true;
+    valid++;
+  }
+  return valid >= 4;
+}
+
+static void parse(dsm_state *s, const uint8_t *p, bool hi) {
+  for (int i = 0; i < 7; i++) {
+    const uint16_t w = ((uint16_t)p[2 + i * 2] << 8) | p[3 + i * 2];
+    const uint8_t id = hi ? (uint8_t)((w >> 11) & 0x0F) : (uint8_t)((w >> 10) & 0x3F);
+    const uint16_t pos = w & (hi ? 0x07FFu : 0x03FFu);
+    if (id < DSM_MAX_CHANNELS) rawCh[id] = to_sbus(pos, hi);
+  }
+
+  /* The transmitter's channel ids are 0=thr, 1=ail, 2=ele, 3=rud.  Publish
+   * AETR in 0..3 so the existing axis mapping and the game's defaults work. */
+  s->ch[0] = rawCh[1];
+  s->ch[1] = rawCh[2];
+  s->ch[2] = rawCh[0];
+  s->ch[3] = rawCh[3];
+  for (int i = 4; i < DSM_MAX_CHANNELS; i++) s->ch[i] = rawCh[i];
+
+  /* The system byte is only present on internal remotes.  An external remote
+   * (a satellite bound through a receiver) has two fades bytes instead, so
+   * report the system only when the byte agrees with the detected resolution. */
+  const uint8_t sys = p[1];
+  if ((hi && (sys == 0x12 || sys == 0xA2 || sys == 0xB2)) || (!hi && sys == 0x01))
+    s->system = sys;
+  else
+    s->system = 0;
+
+  s->hi_res = hi;
+  s->fades = hi ? (uint16_t)((p[0] << 8) | p[1]) : p[0];
+  s->frames++;
+  s->last_ms = millis();
+  s->valid = true;
 }
 
 void dsm_begin(void) {
   Serial1.end();
   Serial1.setRxBufferSize(512);
   Serial1.begin(DSM_BAUD, SERIAL_8N1, DSM_PIN, -1);
-  fill = 0;
+  len = 0;
   for (int i = 0; i < DSM_MAX_CHANNELS; i++) rawCh[i] = 992;
   Serial.printf("[dsm] UART1 %u 8N1 on GPIO %d\n", (unsigned)DSM_BAUD, DSM_PIN);
 }
@@ -58,38 +109,34 @@ void dsm_bind(int pulses, int seconds) {
 bool dsm_poll(dsm_state *s) {
   bool got = false;
 
-  while (Serial1.available() > 0) {
-    packet[fill++] = (uint8_t)Serial1.read();
-    if (fill < 16) continue;
-    fill = 0;
+  for (;;) {
+    while (len < (int)sizeof(buf) && Serial1.available() > 0) buf[len++] = (uint8_t)Serial1.read();
+    if (len < 16) break;
 
-    const uint8_t sys = packet[1];
-    const bool hi = (sys != 0x01);
-    if (sys != 0x01 && sys != 0x12 && sys != 0xA2 && sys != 0xB2) {
-      s->errors++;
-      continue;   /* misaligned or a non-DSM packet */
+    const bool ok1024 = ids_ok(buf, false);
+    const bool ok2048 = ids_ok(buf, true);
+    if (!ok1024 && !ok2048) {
+      memmove(buf, buf + 1, (size_t)(len - 1));
+      len--;
+      s->resync++;
+      continue;
     }
 
-    for (int i = 0; i < 7; i++) {
-      const uint16_t word = ((uint16_t)packet[2 + i * 2] << 8) | packet[3 + i * 2];
-      const uint8_t id = hi ? (uint8_t)((word >> 11) & 0x0F) : (uint8_t)((word >> 10) & 0x3F);
-      const uint16_t pos = word & (hi ? 0x07FFu : 0x03FFu);
-      if (id < DSM_MAX_CHANNELS) rawCh[id] = to_sbus(pos, hi);
+    bool hi;
+    if (ok2048 && !ok1024) {
+      hi = true;
+    } else if (ok1024 && !ok2048) {
+      hi = false;
+    } else {
+      const uint8_t sys = buf[1];
+      if (sys == 0x12 || sys == 0xA2 || sys == 0xB2) hi = true;
+      else if (sys == 0x01) hi = false;
+      else hi = s->valid ? s->hi_res : false;
     }
 
-    /* The transmitter's channel ids are 0=thr, 1=ail, 2=ele, 3=rud.  Publish
-     * AETR in 0..3 so the existing axis mapping and the game's defaults work. */
-    s->ch[0] = rawCh[1];
-    s->ch[1] = rawCh[2];
-    s->ch[2] = rawCh[0];
-    s->ch[3] = rawCh[3];
-    for (int i = 4; i < DSM_MAX_CHANNELS; i++) s->ch[i] = rawCh[i];
-
-    s->system = sys;
-    s->fades = packet[0];
-    s->frames++;
-    s->last_ms = millis();
-    s->valid = true;
+    parse(s, buf, hi);
+    memmove(buf, buf + 16, (size_t)(len - 16));
+    len -= 16;
     got = true;
   }
 
@@ -103,6 +150,22 @@ int dsm_frame(dsm_state *s, uint16_t *out, int max) {
   if (n > max) n = max;
   for (int i = 0; i < n; i++) out[i] = s->ch[i];
   return n;
+}
+
+void dsm_dump_raw(int ms) {
+  if (ms < 1) ms = 100;
+  uint8_t out[512];
+  int n = 0;
+  const uint32_t t0 = millis();
+  while (millis() - t0 < (uint32_t)ms && n < (int)sizeof(out)) {
+    while (Serial1.available() > 0 && n < (int)sizeof(out)) out[n++] = (uint8_t)Serial1.read();
+  }
+  Serial.printf("[dsm] raw %d bytes at %u baud:\n", n, (unsigned)DSM_BAUD);
+  for (int i = 0; i < n; i++) {
+    Serial.printf("%02X ", out[i]);
+    if ((i & 15) == 15) Serial.println();
+  }
+  if (n & 15) Serial.println();
 }
 
 }  // extern "C"

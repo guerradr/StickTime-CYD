@@ -46,7 +46,7 @@ void dsm_bind(int pulses, int seconds) {
       digitalWrite(DSM_PIN, HIGH);
       delayMicroseconds(120);
     }
-    delay(10);   /* the satellite only looks at the first 200 ms after power-up */
+    delay(50);   /* the satellite only looks at the first 200 ms after power-up */
   }
 
   digitalWrite(DSM_PIN, HIGH);

@@ -1,0 +1,79 @@
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install PlatformIO and esptool
+        run: pip install platformio esptool
+
+      - name: Build the release firmware
+        run: pio run -e cyd2usb_release
+
+      - name: Build the merged flash image and the flasher site
+        run: |
+          set -e
+          BUILD=.pio/build/cyd2usb_release
+          BOOT_APP0=$HOME/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin
+          mkdir -p site
+          cp docs/flasher/index.html site/
+          python -m esptool --chip esp32 merge_bin \
+            -o site/sticktime-cyd.bin \
+            --flash_mode dio --flash_freq 40m --flash_size 4MB \
+            0x1000  "$BUILD/bootloader.bin" \
+            0x8000  "$BUILD/partitions.bin" \
+            0xe000  "$BOOT_APP0" \
+            0x10000 "$BUILD/firmware.bin"
+          python - <<'PY'
+          import json, os
+          version = os.environ["GITHUB_SHA"][:7]
+          manifest = {
+              "name": "StickTime CYD",
+              "version": version,
+              "home_assistant_domain": "",
+              "new_install_prompt_erase": True,
+              "builds": [{
+                  "chipFamily": "ESP32",
+                  "parts": [{"path": "sticktime-cyd.bin", "offset": 0}],
+              }],
+          }
+          with open("site/manifest.json", "w") as f:
+              json.dump(manifest, f, indent=2)
+          print("manifest version", version)
+          PY
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

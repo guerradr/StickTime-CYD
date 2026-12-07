@@ -8,6 +8,17 @@ instructions in flash, a dedicated heap for Lua, and drawing in bands over SPI.
 
 ![game menu](docs/screens/menu.png)
 
+## Flash from the browser
+
+The release firmware can be installed without a toolchain from the flasher page:
+
+**https://guerradr.github.io/StickTime-CYD/flasher/**
+
+It uses Web Serial (Chrome or Edge on a desktop) and a merged 4 MB image built by CI. The
+LittleFS partition with saves, best times and custom tracks is not erased by a reflash.
+If the link is not live yet, enable GitHub Pages for the repository under
+Settings -> Pages -> Source: GitHub Actions.
+
 ## Hardware
 
 | CYD | Connects to | Note |

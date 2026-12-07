@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StickTime CYD - flash from the browser</title>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center;
+      background: #12161c; color: #e8edf3;
+      font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    main { width: min(720px, 92vw); padding: 40px 0 56px; }
+    h1 { font-size: 30px; margin: 0 0 6px; }
+    h2 { font-size: 18px; margin: 32px 0 10px; color: #9fb3c8; font-weight: 600; }
+    p, li { color: #c7d3df; }
+    a { color: #7cc4ff; }
+    .sub { color: #8b9bb0; margin: 0 0 26px; }
+    .card { background: #1a212b; border: 1px solid #2a3442; border-radius: 14px; padding: 22px; }
+    esp-web-install-button { display: block; margin: 8px 0 4px; }
+    .warn { border-left: 3px solid #e0a800; padding: 8px 14px; background: #221f14; border-radius: 0 8px 8px 0; }
+    code { background: #0e1319; border: 1px solid #232c38; border-radius: 5px; padding: 1px 5px; }
+    footer { margin-top: 34px; color: #6f7f92; font-size: 13px; }
+  </style>
+  <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+</head>
+<body>
+<main>
+  <h1>StickTime on the CYD</h1>
+  <p class="sub">Flash the firmware straight from this page - no toolchain, no PlatformIO.</p>
+
+  <div class="card">
+    <esp-web-install-button manifest="manifest.json">
+      <button slot="activate">Install StickTime</button>
+      <span slot="unsupported">This browser has no Web Serial. Use Chrome or Edge on a desktop.</span>
+      <span slot="not-allowed">Web Serial is blocked here. Open the page over HTTPS in Chrome/Edge.</span>
+    </esp-web-install-button>
+    <p>Connect the board with a USB data cable (the micro-USB port, CH340) and click Install.
+      If it does not enter download mode, hold <strong>BOOT</strong>, tap <strong>EN</strong>, release
+      <strong>BOOT</strong>, then try again.</p>
+  </div>
+
+  <h2>What you need</h2>
+  <ul>
+    <li><strong>Chrome or Edge</strong> on Windows, macOS or Linux (Web Serial is not available in
+      Firefox or Safari).</li>
+    <li>The CH340 driver, if Windows does not show a COM port (most systems have it).</li>
+    <li>A 4 MB ESP32 CYD, the dual-USB board with the ST7789 panel.</li>
+  </ul>
+
+  <h2>What happens to your data</h2>
+  <p>The flasher writes the bootloader, partition table and application. The LittleFS area
+    (saves, best times, custom tracks, ghosts) is a separate partition and is <em>not</em>
+    erased, so your progress survives a reflash. Choosing "erase" in the dialog wipes it.</p>
+
+  <h2>Troubleshooting</h2>
+  <ul>
+    <li><span class="warn">No serial port listed?</span> Use a data cable (some are power-only),
+      install the CH340 driver, and close any serial monitor that holds the port.</li>
+    <li>Flashing fails halfway? Hold BOOT while resetting as above, then Install again.</li>
+    <li>The panel stays dark after flashing: power-cycle the board; the boot splash appears
+      within a second.</li>
+  </ul>
+
+  <footer>
+    Firmware: GPL-2.0. Game and host by juricabi (StickTime, StickTime Pi). Built by the
+    <a href="https://github.com/guerradr/StickTime-CYD">StickTime-CYD</a> repository's CI.
+  </footer>
+</main>
+</body>
+</html>

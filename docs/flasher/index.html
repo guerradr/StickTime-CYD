@@ -161,8 +161,11 @@
   <h2>What gets written</h2>
   <p>The flasher writes the bootloader, the partition table and the application. Saves, best
     times, custom tracks and ghosts live in the LittleFS partition, which is <em>not</em> erased,
-    so your progress survives a reflash. If you tick <em>erase</em> in the dialog, the whole
-    4 MB chip is wiped and the board starts from scratch.</p>
+    so your progress survives a reflash. A factory-fresh board starts with the three built-in
+    tracks (Meadow, Figure 8, Bando); the six extra tracks in the repository's <code>data/</code>
+    folder are installed with <code>pio run -e cyd2usb -t uploadfs</code>, which erases that
+    partition. If you tick <em>erase</em> in the dialog, the whole 4 MB chip is wiped and the
+    board starts from scratch.</p>
 
   <h2>Troubleshooting</h2>
   <ul>
@@ -191,9 +194,10 @@
   <details>
     <summary>Manual flashing with esptool</summary>
     <p>Download <a href="sticktime-cyd.bin" download>sticktime-cyd.bin</a> and write it at offset 0:</p>
-    <pre><code>esptool.py --chip esp32 -p COM5 write_flash 0x0 sticktime-cyd.bin</code></pre>
+    <pre><code>python -m esptool --chip esp32 -p COM5 write-flash 0x0 sticktime-cyd.bin</code></pre>
     <p class="note">The merged image contains the bootloader, partition table and application
-      for a 4 MB ESP32. Replace <code>COM5</code> with your port.</p>
+      for a 4 MB ESP32. Replace <code>COM5</code> with your port (<code>/dev/ttyUSB0</code> on
+      Linux).</p>
   </details>
 
   <details>

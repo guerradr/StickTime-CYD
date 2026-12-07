@@ -16,8 +16,10 @@ The release firmware can be installed without a toolchain from the flasher page:
 
 It uses Web Serial (Chrome or Edge on a desktop) and a merged 4 MB image built by CI. The
 LittleFS partition with saves, best times and custom tracks is not erased by a reflash.
-The site is built by `.github/workflows/pages.yml` on every push to `main`; a fork only needs
-GitHub Pages enabled once under **Settings -> Pages -> Source: GitHub Actions**.
+The image contains the firmware only: a fresh board has the three built-in tracks, and the six
+custom tracks in `data/` are installed with `pio run -e cyd2usb -t uploadfs` (which erases that
+partition). The site is built by `.github/workflows/pages.yml` on every push to `main`; a fork
+only needs GitHub Pages enabled once under **Settings -> Pages -> Source: GitHub Actions**.
 
 ## Hardware
 

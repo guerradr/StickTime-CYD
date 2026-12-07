@@ -82,9 +82,14 @@ Write-Host "Pushing to $owner/$Repo ..."
 git push "https://x-access-token:$token@github.com/$owner/$Repo.git" main
 if ($LASTEXITCODE -ne 0) { throw 'git push failed' }
 
-git remote remove origin 2>$null
-git remote add origin "https://github.com/$owner/$Repo.git"
-git branch --set-upstream-to=origin/main main 2>$null
+$remotes = @(git remote)
+if ($remotes -contains 'origin') {
+    git remote set-url origin "https://github.com/$owner/$Repo.git"
+} else {
+    git remote add origin "https://github.com/$owner/$Repo.git"
+}
+git fetch origin
+git branch --set-upstream-to=origin/main main | Out-Null
 
 Write-Host ''
 Write-Host "Done: https://github.com/$owner/$Repo"

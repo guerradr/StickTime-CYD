@@ -35,10 +35,19 @@ jobs:
           set -e
           BUILD=.pio/build/cyd2usb_release
           BOOT_APP0=$HOME/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin
-          mkdir -p site
-          cp docs/flasher/index.html site/
+          mkdir -p site/flasher site/screens
+          cp docs/flasher/index.html site/flasher/
+          cp docs/flasher/manifest.json site/flasher/
+          cp docs/screens/menu.png site/screens/
+          printf '%s\n' \
+            '<!doctype html>' \
+            '<meta charset="utf-8">' \
+            '<title>StickTime CYD</title>' \
+            '<meta http-equiv="refresh" content="0; url=flasher/">' \
+            '<a href="flasher/">Open the StickTime flasher</a>' \
+            > site/index.html
           python -m esptool --chip esp32 merge_bin \
-            -o site/sticktime-cyd.bin \
+            -o site/flasher/sticktime-cyd.bin \
             --flash_mode dio --flash_freq 40m --flash_size 4MB \
             0x1000  "$BUILD/bootloader.bin" \
             0x8000  "$BUILD/partitions.bin" \
@@ -47,20 +56,19 @@ jobs:
           python - <<'PY'
           import json, os
           version = os.environ["GITHUB_SHA"][:7]
-          manifest = {
-              "name": "StickTime CYD",
-              "version": version,
-              "home_assistant_domain": "",
-              "new_install_prompt_erase": True,
-              "builds": [{
-                  "chipFamily": "ESP32",
-                  "parts": [{"path": "sticktime-cyd.bin", "offset": 0}],
-              }],
-          }
-          with open("site/manifest.json", "w") as f:
+          path = "site/flasher/manifest.json"
+          with open(path) as f:
+              manifest = json.load(f)
+          manifest["version"] = version
+          manifest["builds"][0]["parts"] = [
+              {"path": "sticktime-cyd.bin", "offset": 0}
+          ]
+          with open(path, "w") as f:
               json.dump(manifest, f, indent=2)
+              f.write("\n")
           print("manifest version", version)
           PY
+          ls -lh site/flasher/sticktime-cyd.bin
 
       - name: Upload the site
         uses: actions/upload-pages-artifact@v3

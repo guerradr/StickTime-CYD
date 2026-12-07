@@ -16,8 +16,9 @@ The release firmware can be installed without a toolchain from the flasher page:
 
 It uses Web Serial (Chrome or Edge on a desktop) and a merged 4 MB image built by CI. The
 LittleFS partition with saves, best times and custom tracks is not erased by a reflash.
-If the link is not live yet, enable GitHub Pages for the repository under
-Settings -> Pages -> Source: GitHub Actions.
+The site is built by `.github/workflows/pages.yml` on every push to `main`; if the link is not
+live yet, enable GitHub Pages once under **Settings -> Pages -> Source: GitHub Actions**, then
+re-run the `pages` workflow (it needs no further configuration).
 
 ## Hardware
 

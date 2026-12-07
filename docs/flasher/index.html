@@ -3,70 +3,233 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>StickTime CYD - flash from the browser</title>
+  <title>StickTime CYD &mdash; flash from the browser</title>
+  <meta name="description" content="Install StickTime on the dual-USB Cheap Yellow Display straight from Chrome or Edge. No toolchain needed.">
+  <meta property="og:title" content="StickTime on the CYD">
+  <meta property="og:description" content="Flash the FPV simulator to your Cheap Yellow Display from the browser.">
+  <meta property="og:image" content="https://guerradr.github.io/StickTime-CYD/screens/menu.png">
   <style>
-    :root { color-scheme: dark; }
-    body {
-      margin: 0; min-height: 100vh; display: grid; place-items: center;
-      background: #12161c; color: #e8edf3;
-      font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    :root {
+      color-scheme: dark;
+      --bg: #0f141b;
+      --panel: #18202b;
+      --line: #273243;
+      --text: #e8eef6;
+      --muted: #93a4b8;
+      --accent: #5eb0ef;
+      --accent-2: #2f7fc4;
+      --warn: #e6b450;
     }
-    main { width: min(720px, 92vw); padding: 40px 0 56px; }
-    h1 { font-size: 30px; margin: 0 0 6px; }
-    h2 { font-size: 18px; margin: 32px 0 10px; color: #9fb3c8; font-weight: 600; }
-    p, li { color: #c7d3df; }
-    a { color: #7cc4ff; }
-    .sub { color: #8b9bb0; margin: 0 0 26px; }
-    .card { background: #1a212b; border: 1px solid #2a3442; border-radius: 14px; padding: 22px; }
-    esp-web-install-button { display: block; margin: 8px 0 4px; }
-    .warn { border-left: 3px solid #e0a800; padding: 8px 14px; background: #221f14; border-radius: 0 8px 8px 0; }
-    code { background: #0e1319; border: 1px solid #232c38; border-radius: 5px; padding: 1px 5px; }
-    footer { margin-top: 34px; color: #6f7f92; font-size: 13px; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(900px 420px at 50% -180px, #1d3550 0%, transparent 70%),
+        var(--bg);
+      color: var(--text);
+      font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    main { width: min(780px, 92vw); margin: 0 auto; padding: 48px 0 64px; }
+    header { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
+    header svg { width: 34px; height: 34px; flex: none; }
+    h1 { font-size: clamp(26px, 4vw, 34px); line-height: 1.15; margin: 0; letter-spacing: -0.02em; }
+    h2 { font-size: 17px; letter-spacing: 0.01em; margin: 34px 0 10px; color: #b9c9db; }
+    p, li { color: #c8d5e3; }
+    a { color: var(--accent); }
+    .lede { color: var(--muted); margin: 8px 0 26px; font-size: 17px; }
+    .card {
+      background: linear-gradient(180deg, #1b2430, #161d27);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 24px 60px -40px #000;
+    }
+    .install { display: grid; gap: 14px; justify-items: start; }
+    esp-web-install-button { display: block; }
+    /* The component renders the slotted <button> as-is. */
+    esp-web-install-button button {
+      font: 650 16px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: #07121d;
+      background: linear-gradient(180deg, #8fd0ff, #4aa4e8);
+      border: 0;
+      border-radius: 11px;
+      padding: 15px 26px;
+      min-width: 210px;
+      cursor: pointer;
+      box-shadow: inset 0 1px 0 #d7efff, 0 10px 26px -12px #2f7fc4;
+      transition: filter .15s ease, transform .15s ease;
+    }
+    esp-web-install-button button:hover { filter: brightness(1.07); }
+    esp-web-install-button button:active { transform: translateY(1px); }
+    esp-web-install-button button:focus-visible { outline: 2px solid #bfe4ff; outline-offset: 3px; }
+    .version { color: var(--muted); font-size: 13px; margin: 0; }
+    .version code { color: #cfe4f7; }
+    .note { color: var(--muted); font-size: 14px; margin: 0; }
+    ul { padding-left: 22px; margin: 8px 0; }
+    li { margin: 6px 0; }
+    .warn {
+      border-left: 3px solid var(--warn);
+      background: #221f14;
+      border-radius: 0 8px 8px 0;
+      padding: 9px 14px;
+      color: #e9d8ae;
+    }
+    .shot {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      margin: 30px 0 8px;
+    }
+    .caption { color: var(--muted); font-size: 13px; text-align: center; margin: 0; }
+    details {
+      background: #131a23;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-top: 12px;
+    }
+    summary { cursor: pointer; color: #b9c9db; font-weight: 600; }
+    pre {
+      overflow-x: auto;
+      background: #0b1016;
+      border: 1px solid #202b38;
+      border-radius: 8px;
+      padding: 13px 15px;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    code { font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; }
+    p code, li code {
+      background: #0b1016;
+      border: 1px solid #202b38;
+      border-radius: 5px;
+      padding: 1px 5px;
+      font-size: 0.9em;
+    }
+    footer { margin-top: 38px; color: #708196; font-size: 13px; }
+    footer a { color: #8fbfe8; }
+    @media (max-width: 480px) {
+      main { padding-top: 30px; }
+      .card { padding: 18px; }
+    }
   </style>
   <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
 </head>
 <body>
 <main>
-  <h1>StickTime on the CYD</h1>
-  <p class="sub">Flash the firmware straight from this page - no toolchain, no PlatformIO.</p>
+  <header>
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <rect x="2" y="6" width="28" height="19" rx="3" fill="none" stroke="#5eb0ef" stroke-width="2"/>
+      <path d="M7 21 L12 13 L16 19 L20 10 L25 21" fill="none" stroke="#8fd0ff" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <h1>StickTime on the CYD</h1>
+  </header>
+
+  <p class="lede">Install the FPV simulator on your dual-USB Cheap Yellow Display, straight from
+    this page. No PlatformIO, no build tools.</p>
 
   <div class="card">
-    <esp-web-install-button manifest="manifest.json">
-      <button slot="activate">Install StickTime</button>
-      <span slot="unsupported">This browser has no Web Serial. Use Chrome or Edge on a desktop.</span>
-      <span slot="not-allowed">Web Serial is blocked here. Open the page over HTTPS in Chrome/Edge.</span>
-    </esp-web-install-button>
-    <p>Connect the board with a USB data cable (the micro-USB port, CH340) and click Install.
-      If it does not enter download mode, hold <strong>BOOT</strong>, tap <strong>EN</strong>, release
-      <strong>BOOT</strong>, then try again.</p>
+    <div class="install">
+      <esp-web-install-button manifest="manifest.json">
+        <button slot="activate">Install StickTime</button>
+        <span slot="unsupported">This browser has no Web Serial. Use Chrome or Edge on a desktop.</span>
+        <span slot="not-allowed">Web Serial is blocked here. Open this page over HTTPS in Chrome or Edge.</span>
+      </esp-web-install-button>
+      <p class="version" id="version">Release firmware &middot; merged 4 MB image</p>
+      <p class="note">Plug the board into USB with a <strong>data</strong> cable and click Install.
+        Keep the page open until it reports that flashing finished.</p>
+    </div>
   </div>
+
+  <img class="shot" src="../screens/menu.png" alt="StickTime's track menu on the CYD display" loading="lazy">
+  <p class="caption">The game's own menu, running on the 320&times;240 panel.</p>
 
   <h2>What you need</h2>
   <ul>
-    <li><strong>Chrome or Edge</strong> on Windows, macOS or Linux (Web Serial is not available in
-      Firefox or Safari).</li>
-    <li>The CH340 driver, if Windows does not show a COM port (most systems have it).</li>
-    <li>A 4 MB ESP32 CYD, the dual-USB board with the ST7789 panel.</li>
+    <li><strong>Chrome or Edge</strong> on Windows, macOS or Linux. Web Serial is not available in
+      Firefox or Safari.</li>
+    <li>A 4 MB <strong>ESP32 CYD</strong> (dual-USB board, ST7789 320&times;240, XPT2046 touch).</li>
+    <li>A USB data cable. The CH340 driver is already present on most systems; on Windows, install
+      it if no COM port appears.</li>
   </ul>
 
-  <h2>What happens to your data</h2>
-  <p>The flasher writes the bootloader, partition table and application. The LittleFS area
-    (saves, best times, custom tracks, ghosts) is a separate partition and is <em>not</em>
-    erased, so your progress survives a reflash. Choosing "erase" in the dialog wipes it.</p>
+  <h2>What gets written</h2>
+  <p>The flasher writes the bootloader, the partition table and the application. Saves, best
+    times, custom tracks and ghosts live in the LittleFS partition, which is <em>not</em> erased,
+    so your progress survives a reflash. If you tick <em>erase</em> in the dialog, the whole
+    4 MB chip is wiped and the board starts from scratch.</p>
 
   <h2>Troubleshooting</h2>
   <ul>
     <li><span class="warn">No serial port listed?</span> Use a data cable (some are power-only),
-      install the CH340 driver, and close any serial monitor that holds the port.</li>
-    <li>Flashing fails halfway? Hold BOOT while resetting as above, then Install again.</li>
-    <li>The panel stays dark after flashing: power-cycle the board; the boot splash appears
+      install the CH340 driver, and close any serial monitor or PlatformIO that is holding the
+      port.</li>
+    <li><strong>Flashing fails halfway:</strong> hold <strong>BOOT</strong>, tap
+      <strong>EN</strong>, release <strong>BOOT</strong>, then click Install again.</li>
+    <li><strong>The panel stays dark:</strong> power-cycle the board; the boot splash appears
       within a second.</li>
+    <li><strong>Nothing on screen, backlight on:</strong> this image targets the ST7789 panel of
+      the dual-USB CYD. Other CYD revisions use different pins.</li>
   </ul>
 
+  <h2>After flashing</h2>
+  <p>Wire the receiver to the board and power it up:</p>
+  <ul>
+    <li><strong>GPIO 22</strong> &larr; S.Bus signal (3.3 V, inverted in software)</li>
+    <li><strong>GPIO 27</strong> &larr; optional PPM trainer input (experimental)</li>
+    <li><strong>5 V / GND</strong> &larr; receiver power, common ground</li>
+  </ul>
+  <p>Tap through the game's menu with the touchscreen; <strong>BOOT</strong> is EXIT / pause.
+    The on-screen channel page (<code>a</code> on the serial console in the development build)
+    maps S.Bus or PPM channels.</p>
+
+  <details>
+    <summary>Manual flashing with esptool</summary>
+    <p>Download <a href="sticktime-cyd.bin" download>sticktime-cyd.bin</a> and write it at offset 0:</p>
+    <pre><code>esptool.py --chip esp32 -p COM5 write_flash 0x0 sticktime-cyd.bin</code></pre>
+    <p class="note">The merged image contains the bootloader, partition table and application
+      for a 4 MB ESP32. Replace <code>COM5</code> with your port.</p>
+  </details>
+
+  <details>
+    <summary>Build it yourself</summary>
+    <p>The page is generated by the repository's CI: PlatformIO builds the release firmware and
+      esptool merges it into a single image. The source and build instructions are in
+      <a href="https://github.com/guerradr/StickTime-CYD">guerradr/StickTime-CYD</a>.</p>
+  </details>
+
   <footer>
-    Firmware: GPL-2.0. Game and host by juricabi (StickTime, StickTime Pi). Built by the
-    <a href="https://github.com/guerradr/StickTime-CYD">StickTime-CYD</a> repository's CI.
+    Firmware GPL-2.0 &middot; StickTime and StickTime Pi by
+    <a href="https://github.com/juricabi">juricabi</a>. Flashing uses
+    <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a>.
   </footer>
 </main>
+
+<script>
+  // Show the build the manifest actually points at (CI rewrites the version on every push).
+  (async () => {
+    try {
+      const res = await fetch('manifest.json', { cache: 'no-store' });
+      if (!res.ok) return;
+      const m = await res.json();
+      const bin = m.builds?.[0]?.parts?.[0]?.path;
+      let size = '';
+      if (bin) {
+        const head = await fetch(bin, { method: 'HEAD', cache: 'no-store' });
+        const len = Number(head.headers.get('content-length'));
+        if (len) size = ` &middot; ${(len / 1048576).toFixed(1)} MB`;
+      }
+      const el = document.getElementById('version');
+      if (el && m.version) {
+        el.innerHTML = `Release <code>${m.version}</code>${size}`;
+      }
+    } catch (_) { /* version is cosmetic */ }
+  })();
+</script>
 </body>
 </html>

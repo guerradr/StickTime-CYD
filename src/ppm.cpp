@@ -4,17 +4,34 @@
 
 extern "C" {
 
-static int ppm_pin = 27;
+/* A PPM frame is a sequence of pulses (0.6..2.2 ms) separated by short gaps (~0.3 ms) and
+ * a long sync gap (>2.3 ms). Measuring every level, not just the high one, makes the decoder
+ * work with positive-shift (idle low) and negative-shift (idle high) trainer outputs. */
+#define PPM_PULSE_MIN_US 600
+#define PPM_PULSE_MAX_US 2200
+#define PPM_GAP_MIN_US 2300
+
 static volatile uint16_t pulses[PPM_MAX_CHANNELS];   /* raw pulse widths of the frame in progress */
 static volatile int npulses = 0;
 static volatile uint16_t frame[PPM_MAX_CHANNELS];    /* last complete frame, S.Bus units */
+static volatile uint16_t raw[PPM_MAX_CHANNELS];      /* last complete frame, microseconds */
 static volatile int nframe = 0;
-static volatile uint32_t rise_us = 0;
-static volatile uint32_t last_fall_us = 0;
+static volatile uint32_t seq = 0;                    /* seqlock: odd while the frame is copied */
+static volatile uint32_t last_edge_us = 0;
 static volatile uint32_t frame_ms = 0;
+static volatile uint32_t edges = 0;
+static volatile uint32_t frames = 0;
+static volatile uint32_t last_width = 0;
+static volatile uint32_t last_gap = 0;
+static volatile uint16_t obs_min = 0xFFFF;
+static volatile uint16_t obs_max = 0;
+static volatile uint16_t center_us = 1500;   /* standard PPM centre; adapted to the stream */
 
-static inline uint16_t to_sbus(uint32_t us) {
-  int v = 172 + (int)((us - 1000) * 1639 / 1000);
+static uint16_t IRAM_ATTR to_sbus(uint32_t us) {
+  /* map centre-500 us -> 172, centre -> 992, centre+500 us -> 1811.  The centre is inferred
+   * from the observed endpoints, so 700..1700 and 1000..2000 trainer outputs both work. */
+  const int32_t lo = (int32_t)center_us - 500;
+  int v = 172 + (int)(((int32_t)us - lo) * 1639 / 1000);
   if (v < 172) v = 172;
   if (v > 1811) v = 1811;
   return (uint16_t)v;
@@ -22,36 +39,56 @@ static inline uint16_t to_sbus(uint32_t us) {
 
 static void IRAM_ATTR ppm_isr() {
   const uint32_t now = micros();
-  if (digitalRead(ppm_pin)) {           /* rising edge: the pulse starts */
-    rise_us = now;
+  if (last_edge_us == 0) {
+    last_edge_us = now;
+    edges++;
     return;
   }
-  {                                     /* falling edge: the pulse ends */
-    const uint32_t width = now - rise_us;
-    if (width < 300 || width > 3000) return;   /* a glitch, not a channel */
-    if (last_fall_us && now - last_fall_us > 4000) {   /* the frame gap: publish what we have */
-      if (npulses >= 4) {
-        for (int i = 0; i < npulses; i++) frame[i] = to_sbus(pulses[i]);
-        nframe = npulses;
-        frame_ms = millis();
+
+  const uint32_t width = now - last_edge_us;
+  last_edge_us = now;
+  last_width = width;
+  edges++;
+
+  if (width > PPM_GAP_MIN_US) {
+    /* The sync gap just ended: publish the frame that came before it. */
+    last_gap = width;
+    if (npulses >= 4) {
+      const uint16_t lo = obs_min;
+      const uint16_t hi = obs_max;
+      const uint32_t mid = ((uint32_t)lo + hi) / 2;
+      /* Infer the stick centre from the endpoints (700..1700 and 1000..2000 are both
+       * common).  A single channel at 687 must not drag the centre down, hence the
+       * plausible-centre window. */
+      if (lo != 0xFFFF && mid >= 800 && mid <= 1800 && (uint32_t)hi - lo <= 1200) {
+        center_us = (uint16_t)mid;
       }
-      npulses = 0;
-    }
-    last_fall_us = now;
-    if (npulses < PPM_MAX_CHANNELS) pulses[npulses++] = (uint16_t)width;
-    if (npulses == PPM_MAX_CHANNELS) {
-      for (int i = 0; i < npulses; i++) frame[i] = to_sbus(pulses[i]);
+      seq++;
+      for (int i = 0; i < npulses; i++) {
+        raw[i] = pulses[i];
+        frame[i] = to_sbus(pulses[i]);
+      }
       nframe = npulses;
       frame_ms = millis();
-      npulses = 0;
+      seq++;
+      frames++;
     }
+    npulses = 0;
+    return;
   }
+
+  if (width >= PPM_PULSE_MIN_US && width <= PPM_PULSE_MAX_US) {
+    if (width < obs_min) obs_min = (uint16_t)width;
+    if (width > obs_max) obs_max = (uint16_t)width;
+    if (npulses < PPM_MAX_CHANNELS) pulses[npulses++] = (uint16_t)width;
+  }
+  /* anything shorter is the ~0.3 ms gap between two channel pulses; ignore it */
 }
 
 void ppm_begin(int pin) {
-  ppm_pin = pin;
   pinMode(pin, INPUT_PULLDOWN);
   attachInterrupt(digitalPinToInterrupt(pin), ppm_isr, CHANGE);
+  Serial.printf("[ppm] GPIO %d, pulses 0.6-2.2 ms, sync >2.3 ms, both polarities\n", pin);
 }
 
 bool ppm_active(void) {
@@ -61,10 +98,48 @@ bool ppm_active(void) {
 
 int ppm_frame(uint16_t *out, int max) {
   if (!ppm_active()) return 0;
-  int n = nframe;
-  if (n > max) n = max;
-  for (int i = 0; i < n; i++) out[i] = frame[i];
+  uint32_t s1, s2;
+  int n;
+  for (;;) {
+    s1 = seq;
+    if (s1 & 1u) continue;
+    n = nframe;
+    if (n > max) n = max;
+    for (int i = 0; i < n; i++) out[i] = frame[i];
+    s2 = seq;
+    if (s1 == s2 && !(s2 & 1u)) break;
+  }
   return n;
+}
+
+int ppm_raw_frame(uint16_t *out, int max) {
+  uint32_t s1, s2;
+  int n;
+  for (;;) {
+    s1 = seq;
+    if (s1 & 1u) continue;
+    n = nframe;
+    if (n > max) n = max;
+    for (int i = 0; i < n; i++) out[i] = raw[i];
+    s2 = seq;
+    if (s1 == s2 && !(s2 & 1u)) break;
+  }
+  return n;
+}
+
+void ppm_stats(ppm_stats_t *out) {
+  if (!out) return;
+  out->edges = edges;
+  out->frames = frames;
+  out->last_width = last_width;
+  out->last_gap = last_gap;
+  out->min_us = (obs_min == 0xFFFF) ? 0 : obs_min;
+  out->max_us = obs_max;
+  out->center_us = center_us;
+  const uint32_t ms = frame_ms;
+  out->age_ms = ms ? (millis() - ms) : 0;
+  out->npulses = npulses;
+  out->nframe = nframe;
 }
 
 }  // extern "C"

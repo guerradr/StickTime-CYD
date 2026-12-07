@@ -211,22 +211,51 @@ static const uint16_t* ppm_channels() {
 }
 
 /* the active stick source: S.Bus while its frames are fresh, otherwise PPM */
-static const uint16_t* input_channels() {
-  if (g_sbus.frames > 0 && (millis() - g_sbus.last_ms) < 500) return g_sbus.ch;
-  return ppm_channels();
+enum InputSource : uint8_t { INPUT_NONE, INPUT_SBUS, INPUT_PPM };
+
+static const char* input_name(InputSource s) {
+  return s == INPUT_SBUS ? "S.Bus" : s == INPUT_PPM ? "PPM" : "none";
+}
+
+/* healthy S.Bus first, then PPM; a failsafe S.Bus frame is returned only so the banner can
+ * say FAILSAFE (PPM, if present, takes over from a receiver in failsafe). */
+static const uint16_t* input_channels(InputSource* src, bool* failsafe) {
+  if (src) *src = INPUT_NONE;
+  if (failsafe) *failsafe = false;
+
+  const bool sbusFresh = g_sbus.frames > 0 && (millis() - g_sbus.last_ms) < 120;
+  if (sbusFresh && !g_sbus.failsafe) {
+    if (src) *src = INPUT_SBUS;
+    return g_sbus.ch;
+  }
+
+  const uint16_t* p = ppm_channels();
+  if (p) {
+    if (src) *src = INPUT_PPM;
+    return p;
+  }
+
+  if (sbusFresh) {                 /* the receiver is in failsafe and PPM is quiet */
+    if (src) *src = INPUT_SBUS;
+    if (failsafe) *failsafe = true;
+    return g_sbus.ch;
+  }
+  return nullptr;
 }
 
 static void axisDraw(int sel) {
   static const char* nm[4] = {"AIL", "ELE", "THR", "RUD"};
+  InputSource src;
+  bool failsafe = false;
+  const uint16_t* ch = input_channels(&src, &failsafe);
   tft.fillScreen(TFT_BLACK);
   tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  tft.drawString("Axis setup (S.Bus)", 6, 4, 2);
+  tft.drawString("Axis setup (S.Bus / PPM)", 6, 4, 2);
   for (int i = 0; i < 4; i++) {
     const int y = 34 + i * 30;
     if (i == sel) tft.fillRect(2, y - 2, 316, 26, TFT_NAVY);
     char b[48];
-    const bool rx = g_sbus.frames > 0 && (millis() - g_sbus.last_ms) < 500;
-    int v = rx ? sbus_map(g_sbus.ch[axisCh[i]]) : 0;
+    int v = ch ? sbus_map(ch[axisCh[i]]) : 0;
     if (axisInv[i]) v = -v;
     snprintf(b, sizeof b, "%-3s  CH%2u  %-3s %5d", nm[i], (unsigned)axisCh[i] + 1,
              axisInv[i] ? "inv" : "", v);
@@ -235,8 +264,10 @@ static void axisDraw(int sel) {
   }
   tft.setTextColor(TFT_DARKGREY, TFT_BLACK);
   {
-    const bool rx = g_sbus.frames > 0 && (millis() - g_sbus.last_ms) < 500;
-    tft.drawString(rx ? "receiver: live" : "receiver: no frames", 6, 160, 1);
+    char sb[40];
+    if (src == INPUT_NONE) snprintf(sb, sizeof sb, "input: no frames");
+    else snprintf(sb, sizeof sb, "input: %s%s", input_name(src), failsafe ? " FAILSAFE" : " live");
+    tft.drawString(sb, 6, 160, 1);
   }
   tft.drawString("tap a row, then a button", 6, 174, 1);
   tft.setTextColor(TFT_WHITE, TFT_BLACK);
@@ -595,7 +626,7 @@ static bool bootWasDown = false;
 static constexpr int BAND_ROWS = 8;
 static uint16_t* band_buf = nullptr;
 static int lastTx = 0;
-static bool sbusEverSeen = false;
+static bool inputEverSeen = false;   /* an S.Bus or PPM frame with valid sticks arrived */
 static volatile bool dumpNextFrame = false;
 static bool dma_ok = false;
 
@@ -644,12 +675,17 @@ static void presentFrame() {
     tft.pushImage(0, y, SCR_W, rows, band_buf);
   }
   {
-    const bool rx = g_sbus.frames > 0 && (millis() - g_sbus.last_ms) < 500;
-    if (sbusEverSeen && (!rx || g_sbus.failsafe)) {
-      const char* msg = g_sbus.failsafe ? "FAILSAFE" : "SIGNAL LOST";
+    InputSource src;
+    bool failsafe = false;
+    const uint16_t* ch = input_channels(&src, &failsafe);
+    if (inputEverSeen && !ch) {
       tft.fillRect(92, 2, 136, 20, TFT_RED);
       tft.setTextColor(TFT_WHITE, TFT_RED);
-      tft.drawString(msg, 116, 6, 2);
+      tft.drawString("SIGNAL LOST", 116, 6, 2);
+    } else if (ch && failsafe) {
+      tft.fillRect(92, 2, 136, 20, TFT_RED);
+      tft.setTextColor(TFT_WHITE, TFT_RED);
+      tft.drawString("FAILSAFE", 116, 6, 2);
     }
   }
   lcd_drop(&g_lcd);
@@ -891,12 +927,14 @@ static void displayTask(void*) {
         lcd_draw_band_raw(&bl, snap, snapCmdN, snap + SNAP_CMD, snapTxtN, band_buf, y, y + rows);
         tft.pushImage(0, y, SCR_W, rows, band_buf);
       }
-      const uint16_t* ch = input_channels();
-      if (sbusEverSeen && !ch) {
+      InputSource src;
+      bool failsafe = false;
+      const uint16_t* ch = input_channels(&src, &failsafe);
+      if (inputEverSeen && !ch) {
         tft.fillRect(92, 2, 136, 20, TFT_RED);
         tft.setTextColor(TFT_WHITE, TFT_RED);
         tft.drawString("SIGNAL LOST", 116, 6, 2);
-      } else if (ch && g_sbus.failsafe && ch == g_sbus.ch) {
+      } else if (ch && failsafe) {
         tft.fillRect(92, 2, 136, 20, TFT_RED);
         tft.setTextColor(TFT_WHITE, TFT_RED);
         tft.drawString("FAILSAFE", 116, 6, 2);
@@ -944,18 +982,20 @@ static void handOffFrame() {
 static void gameFrameStep() {
   static int lastAil = 0, lastEle = 0, lastThr = -1024, lastRud = 0;
   int ail, ele, thr, rud;
-  const bool rx = g_sbus.frames > 0 && (millis() - g_sbus.last_ms) < 500;
-  if (rx) sbusEverSeen = true;
-  if (rx && !g_sbus.failsafe) {
-    ail = axisStick(g_sbus.ch[axisCh[0]], 0);
-    ele = axisStick(g_sbus.ch[axisCh[1]], 1);
-    thr = axisStick(g_sbus.ch[axisCh[2]], 2);
-    rud = axisStick(g_sbus.ch[axisCh[3]], 3);
+  InputSource src;
+  bool failsafe = false;
+  const uint16_t* ch = input_channels(&src, &failsafe);
+  if (ch && !failsafe) {
+    inputEverSeen = true;
+    ail = axisStick(ch[axisCh[0]], 0);
+    ele = axisStick(ch[axisCh[1]], 1);
+    thr = axisStick(ch[axisCh[2]], 2);
+    rud = axisStick(ch[axisCh[3]], 3);
     lastAil = ail;
     lastEle = ele;
     lastThr = thr;
     lastRud = rud;
-  } else if (sbusEverSeen || !gameHeadless) {
+  } else if (inputEverSeen || !gameHeadless) {
     /* link lost or failsafe: hold the last sticks instead of taking over with the wobble */
     ail = lastAil;
     ele = lastEle;
@@ -971,8 +1011,8 @@ static void gameFrameStep() {
   }
   etx_set_sticks(game, ail, ele, thr, rud);
 
-  // once a receiver has been seen the automatic track walk stays off
-  autoAdvanceTracks = gameHeadless && !sbusEverSeen;
+  // once a receiver or a PPM trainer has been seen the automatic track walk stays off
+  autoAdvanceTracks = gameHeadless && !inputEverSeen;
 
   // the game steps by the real frame interval (STICKTIME_DT, runbook M2)
   etx_set_global_number(game, "STICKTIME_DT", gameFrameMs);
@@ -1082,6 +1122,11 @@ static void gameFrameStep() {
                     g_sbus.failsafe ? 1 : 0, g_sbus.ch[0], g_sbus.ch[1], g_sbus.ch[2],
                     g_sbus.ch[3], g_sbus.stick[0], g_sbus.stick[1], g_sbus.stick[2],
                     g_sbus.stick[3]);
+      ppm_stats_t ps;
+      ppm_stats(&ps);
+      Serial.printf("[ppm] edges=%u frames=%u ch=%d age=%u last=%uus\n",
+                    (unsigned)ps.edges, (unsigned)ps.frames, ps.nframe,
+                    (unsigned)ps.age_ms, (unsigned)ps.last_width);
     }
   }
 
@@ -1161,8 +1206,7 @@ void setup() {
   touchQ = xQueueCreate(8, sizeof(TouchMsg));
   if (touchQ) xTaskCreatePinnedToCore(touchPollTask, "touch", 2048, nullptr, 2, nullptr, 0);
   Serial.println("[touch] XPT2046 started");
-  ppm_begin(27);
-  Serial.println("[ppm] GPIO 27, 1000-2000 us pulses, auto-selected when S.Bus is idle");
+  ppm_begin(PPM_PIN);   /* the decoder prints its own line */
 
   // M5: the speaker on GPIO 26 (LEDC channel 0) and the RGB LED for haptics
   pinMode(4, OUTPUT); pinMode(16, OUTPUT); pinMode(17, OUTPUT);
@@ -1401,6 +1445,54 @@ void loop() {
     } else if (c == 's') {
       Serial.print("[sbus] ch:");
       for (int i = 0; i < 16; i++) Serial.printf(" %u", g_sbus.ch[i]);
+      Serial.println();
+    } else if (c == 'f') {
+      /* PPM diagnostics: counters, the last raw frame, and a 30 ms pin sample. */
+      ppm_stats_t st;
+      ppm_stats(&st);
+      Serial.printf("[ppm] pin=%d edges=%u frames=%u npulses=%d nframe=%d age=%u last=%uus gap=%uus "
+                    "min=%u max=%u center=%u\n",
+                    PPM_PIN, (unsigned)st.edges, (unsigned)st.frames, st.npulses, st.nframe,
+                    (unsigned)st.age_ms, (unsigned)st.last_width, (unsigned)st.last_gap,
+                    st.min_us, st.max_us, st.center_us);
+      {
+        InputSource asrc;
+        bool afs = false;
+        const uint16_t* ach = input_channels(&asrc, &afs);
+        if (ach) {
+          Serial.printf("[input] source=%s failsafe=%d mapped=%d,%d,%d,%d\n",
+                        input_name(asrc), afs ? 1 : 0,
+                        axisStick(ach[axisCh[0]], 0), axisStick(ach[axisCh[1]], 1),
+                        axisStick(ach[axisCh[2]], 2), axisStick(ach[axisCh[3]], 3));
+        } else {
+          Serial.println("[input] source=none");
+        }
+      }
+      uint16_t raw[PPM_MAX_CHANNELS];
+      int n = ppm_raw_frame(raw, PPM_MAX_CHANNELS);
+      Serial.print("[ppm] raw:");
+      for (int i = 0; i < n; i++) Serial.printf(" %u", raw[i]);
+      Serial.println();
+      Serial.printf("[ppm] level=%d, sampling 30 ms...\n", digitalRead(PPM_PIN));
+      uint32_t dur[80];
+      char lv[80];
+      int ne = 0;
+      int lastV = digitalRead(PPM_PIN);
+      const uint32_t t0 = micros();
+      uint32_t last = t0;
+      while (micros() - t0 < 30000 && ne < 80) {
+        const int v = digitalRead(PPM_PIN);
+        const uint32_t now = micros();
+        if (v != lastV) {
+          dur[ne] = now - last;
+          lv[ne] = lastV ? 'H' : 'L';
+          ne++;
+          last = now;
+          lastV = v;
+        }
+      }
+      Serial.printf("[ppm] probe: %d edges\n", ne);
+      for (int i = 0; i < ne; i++) Serial.printf("%c%u ", lv[i], (unsigned)dur[i]);
       Serial.println();
     } else if (c == 'a') {
       axisPage();

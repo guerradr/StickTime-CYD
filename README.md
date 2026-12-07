@@ -28,7 +28,7 @@ only needs GitHub Pages enabled once under **Settings -> Pages -> Source: GitHub
 | 5 V | receiver 5 V | the board is powered over USB |
 | GND | receiver GND | common ground |
 | GPIO 22 | receiver S.Bus signal | 100000 baud, 8E2, inverted in software |
-| GPIO 27 | optional PPM (trainer output) | **present but untested on hardware** |
+| GPIO 27 | optional PPM (trainer output) | tested with a 12-channel trainer port |
 | touch panel | - | XPT2046 on its own SPI bus (25/32/39, CS 33, IRQ 36) |
 | microSD | - | not used by this build (see below) |
 
@@ -36,9 +36,13 @@ S.Bus from an FrSky/ELRS receiver is 3.3 V and idles low; the firmware inverts t
 software, so the signal can be wired directly (a 1 kΩ series resistor is optional protection).
 The receiver used during development: FrSky XM+, powered at 5 V.
 
-PPM is decoded on GPIO 27 (1000-2000 us pulses, frame gap > 4 ms, 3.3 V logic, common ground;
-use a 1 k/2 k divider for a 5 V source). It is selected automatically when S.Bus has no fresh
-frames. **It has not been tested against a real PPM source yet** - treat it as experimental.
+PPM is decoded on GPIO 27 (0.6-2.2 ms pulses, sync gap > 2.3 ms, 3.3 V logic, common ground;
+use a 1 k/2 k divider for a 5 V source). The decoder measures both signal levels, so positive-
+and negative-shift trainer outputs both work, and it infers the stick centre from the observed
+endpoints - a 700-1700 us trainer stream and a 1000-2000 us receiver both map correctly.
+PPM is selected automatically when S.Bus has no fresh frames. Tested on 2026-12-07 with a
+12-channel trainer output; the development build's `f` command prints the counters, raw pulse
+widths and a 30 ms pin sample.
 
 ## Controls
 

@@ -479,10 +479,17 @@ commands, and optionally overlapping the display with the next Lua frame for 30 
 
 ### Addendum: PPM input and the 30 fps question (2026-12-06)
 
-- **PPM (GPIO 27, untested):** `src\ppm.cpp` decodes a trainer/receiver PPM stream with a CHANGE
-  interrupt: 1000-2000 us pulses, frame gap > 4 ms, published in S.Bus units (172/992/1811) and
-  auto-selected whenever S.Bus has no fresh frames. The axis mapping page applies unchanged;
-  a 120 ms silence is treated as signal loss (hold sticks + banner). 3.3 V logic, common ground.
+- **PPM (GPIO 27, tested 2026-12-07):** `src\ppm.cpp` decodes a trainer/receiver PPM stream
+  with a CHANGE interrupt. The decoder measures both signal levels (0.6-2.2 ms pulses, sync gap
+  > 2.3 ms), so positive- and negative-shift outputs work, and infers the stick centre from the
+  observed endpoints; a 12-channel trainer port that output 687..1716 us pulses centred at
+  ~1200 us mapped to S.Bus units correctly (mapped sticks at rest: 5, 8, -1024, 7). It is
+  selected automatically whenever S.Bus has no fresh frames, and a 120 ms silence is treated as
+  signal loss (hold sticks + banner). The first version decoded frames but the game loop and the
+  axis page still read `g_sbus` directly, so nothing moved; both now use `input_channels()`
+  (`gameFrameStep`, `presentFrame`, `displayTask`, `axisDraw`). Serial `f` prints the edge/frame
+  counters, raw pulse widths, the inferred centre and a 30 ms pin sample. 3.3 V logic, common
+  ground; use a 1 k/2 k divider for a 5 V trainer output.
 - **Overclocking:** the ESP32 is rated at 240 MHz (the build already runs it there); 320 MHz is
   an unofficial PLL hack that the Arduino API refuses and that only speeds the Lua half
   (~20-25 %), leaving the 27 ms display untouched. It cannot reach 30 fps and risks stability,

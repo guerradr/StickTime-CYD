@@ -221,7 +221,7 @@
       let size = '';
       if (bin) {
         const head = await fetch(bin, { method: 'HEAD', cache: 'no-store' });
-        const len = Number(head.headers.get('content-length'));
+        const len = head.ok ? Number(head.headers.get('content-length')) : 0;
         if (len) size = ` &middot; ${(len / 1048576).toFixed(1)} MB`;
       }
       const el = document.getElementById('version');

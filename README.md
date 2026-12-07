@@ -29,6 +29,7 @@ only needs GitHub Pages enabled once under **Settings -> Pages -> Source: GitHub
 | GND | receiver GND | common ground |
 | GPIO 22 | receiver S.Bus signal | 100000 baud, 8E2, inverted in software |
 | GPIO 27 | PPM trainer **or** DSM2 satellite data | shared input; selected with `M` |
+| GPIO 35 | optional satellite 3.3 V sense | switch in 3.3 V, 10k to GND; one-shot bind |
 | 3.3 V / GND | DSM2 satellite power | orange 3.3 V, black GND, 20 mA max |
 | touch panel | - | XPT2046 on its own SPI bus (25/32/39, CS 33, IRQ 36) |
 | microSD | - | not used by this build (see below) |
@@ -57,16 +58,23 @@ the `M` command (saved in NVS, the board restarts). The release build has no ser
 select DSM2 and bind with the development build once, then flash the release; the setting and
 the satellite's bind survive.
 
-Bind procedure (development build):
+Bind procedure (development build). This matches Betaflight's `spektrum_sat_bind`: a satellite
+binds directly without a receiver when it receives one group of 3/5/7/8/9 falling pulses about
+60 ms after power-up (3 = DSM2 1024/22 ms, 5 = DSM2 2048/11 ms, 7 = DSMX 1024/22 ms,
+8 = DSMX 2048/22 ms, 9 = DSMX 2048/11 ms).
 
 1. Connect the satellite to 3.3 V, GND and GPIO 27.
-2. Type `M` to select `DSM2 satellite`; the board restarts.
-3. Type `B` (DSM2 22 ms, 3 pulses). The CYD prints a 5 s bind window - power-cycle the
-   satellite's 3.3 V wire during it. `N` uses 5 pulses (DSM2 11 ms) and `X` uses 9 (DSMX 11 ms)
-   if the first one does not bind.
-4. Wait for `[dsm] listening`, then put the transmitter in bind mode.
-5. Type `D` to print the packet counters and mapped sticks. The satellite LED goes solid when
-   the link is up.
+2. For a reliable one-shot bind, put a switch in the satellite's 3.3 V wire, connect the
+   switched side to GPIO 35, and fit a 10k resistor from GPIO 35 to GND.
+3. Type `M` to select `DSM2 satellite`; the board restarts.
+4. Type `B` (3 pulses), `N` (5) or `X` (9). The CYD waits for the 3.3 V switch to go OFF and
+   then ON, waits 60 ms and sends exactly one pulse group.
+5. Put the transmitter in bind mode, then type `D` to check the packet counters.
+
+Without the GPIO 35 sense wire `B` falls back to the old repeating train after 5 s. That can
+make the satellite count too many pulses: the LED flashes but the bind may not complete. A
+satellite already bound through a receiver is in external mode; it can still be re-bound
+directly this way, and the receiver method remains a fallback.
 
 The decoder reads the Spektrum channel IDs and publishes AETR in channels 1-4, so the default
 axis mapping works. It accepts both internal packets (system byte) and external packets (a
@@ -77,11 +85,11 @@ A satellite already bound through a receiver needs no `B` - just `M` and `D`. Af
 is lost a satellite sends its failsafe channel values for about a second, so set the failsafe
 throttle low before flying. `f`/`F` remain the PPM diagnostics; `D` is the DSM2 diagnostic.
 
-**Binding an external remote.** A satellite that came with a receiver (an external or B/R/L
-remote) cannot complete a bind on its own: the internal/master receiver negotiates the bind
-with the transmitter. Put it in bind mode from the CYD and the LED will flash, but nothing
-completes because no internal remote answers. Bind it through its receiver once, then connect
-it to the CYD. The CYD `B` pulses are for a satellite that can act as the internal/A remote.
+**Receiver-bound satellites.** A satellite bound through a receiver is in external mode; that
+is fine for reading. It can be re-bound directly as the internal/A remote with the one-shot
+procedure above, or you can simply keep using the receiver to bind it. The CYD `B` pulses are
+not limited to "internal-only" satellites; the earlier failure was the repeating pulse train,
+not the satellite's role.
 
 **Centre trim.** The DSM2 centre is the transmitter's servo centre; trims or subtrim can leave
 an axis a few units off. Centre the sticks and type `C` - the CYD stores the AIL/ELE/RUD

@@ -276,17 +276,33 @@ static const uint16_t* input_channels(InputSource* src, bool* failsafe) {
   return nullptr;
 }
 
-static void axisDraw(int sel) {
+static void axisDraw(int sel, bool forceFull) {
   static const char* nm[4] = {"AIL", "ELE", "THR", "RUD"};
+  static int lastSel = -1;
   InputSource src;
   bool failsafe = false;
   const uint16_t* ch = input_channels(&src, &failsafe);
-  tft.fillScreen(TFT_BLACK);
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  tft.drawString("Axis setup (S.Bus/PPM/DSM2)", 6, 4, 2);
+  const bool full = forceFull || sel != lastSel;
+
+  if (full) {
+    tft.fillScreen(TFT_BLACK);
+    tft.setTextColor(TFT_WHITE, TFT_BLACK);
+    tft.drawString("Axis setup (S.Bus/PPM/DSM2)", 6, 4, 2);
+    tft.drawString("tap a row, then a button", 6, 174, 1);
+    tft.setTextColor(TFT_WHITE, TFT_BLACK);
+    tft.drawRect(4, 196, 64, 28, TFT_WHITE);   tft.drawString("CH-", 14, 202, 2);
+    tft.drawRect(72, 196, 64, 28, TFT_WHITE);  tft.drawString("CH+", 82, 202, 2);
+    tft.drawRect(140, 196, 64, 28, TFT_WHITE); tft.drawString("INV", 152, 202, 2);
+    tft.drawRect(208, 196, 52, 28, TFT_WHITE); tft.drawString("SAVE", 212, 202, 2);
+    tft.drawRect(264, 196, 52, 28, TFT_WHITE); tft.drawString("EXIT", 268, 202, 2);
+    lastSel = sel;
+  }
+
+  /* clear the transient "saved" message, then repaint only the live parts */
+  tft.fillRect(210, 184, 104, 10, TFT_BLACK);
+
   for (int i = 0; i < 4; i++) {
     const int y = 34 + i * 30;
-    if (i == sel) tft.fillRect(2, y - 2, 316, 26, TFT_NAVY);
     char b[48];
     int v = ch ? sbus_map(ch[axisCh[i]]) : 0;
     if (axisInv[i]) v = -v;
@@ -295,9 +311,12 @@ static void axisDraw(int sel) {
     if (v > 1024) v = 1024;
     snprintf(b, sizeof b, "%-3s  CH%2u  %-3s %5d", nm[i], (unsigned)axisCh[i] + 1,
              axisInv[i] ? "inv" : "", v);
+    tft.fillRect(2, y - 2, 316, 26, i == sel ? TFT_NAVY : TFT_BLACK);
     tft.setTextColor(i == sel ? TFT_WHITE : TFT_LIGHTGREY, i == sel ? TFT_NAVY : TFT_BLACK);
     tft.drawString(b, 8, y, 2);
   }
+
+  tft.fillRect(6, 158, 310, 12, TFT_BLACK);
   tft.setTextColor(TFT_DARKGREY, TFT_BLACK);
   {
     char sb[40];
@@ -305,13 +324,6 @@ static void axisDraw(int sel) {
     else snprintf(sb, sizeof sb, "input: %s%s", input_name(src), failsafe ? " FAILSAFE" : " live");
     tft.drawString(sb, 6, 160, 1);
   }
-  tft.drawString("tap a row, then a button", 6, 174, 1);
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  tft.drawRect(4, 196, 64, 28, TFT_WHITE);   tft.drawString("CH-", 14, 202, 2);
-  tft.drawRect(72, 196, 64, 28, TFT_WHITE);  tft.drawString("CH+", 82, 202, 2);
-  tft.drawRect(140, 196, 64, 28, TFT_WHITE); tft.drawString("INV", 152, 202, 2);
-  tft.drawRect(208, 196, 52, 28, TFT_WHITE); tft.drawString("SAVE", 212, 202, 2);
-  tft.drawRect(264, 196, 52, 28, TFT_WHITE); tft.drawString("EXIT", 268, 202, 2);
 }
 
 /* one tap, or false after 250 ms (the page redraws its live values meanwhile) */
@@ -349,8 +361,10 @@ static bool axisTap(int* tx, int* ty) {
 static void axisPageInner() {
   int sel = 0;
   bool saved = false;
+  bool first = true;
   for (;;) {
-    axisDraw(sel);
+    axisDraw(sel, first);
+    first = false;
     if (saved) {
       tft.setTextColor(TFT_GREEN, TFT_BLACK);
       tft.drawString("saved", 218, 186, 1);
@@ -667,6 +681,23 @@ static bool inputEverSeen = false;   /* an S.Bus or PPM frame with valid sticks 
 static volatile bool dumpNextFrame = false;
 static bool dma_ok = false;
 
+static const char* bannerText() {
+  InputSource src;
+  bool failsafe = false;
+  const uint16_t* ch = input_channels(&src, &failsafe);
+  if (inputEverSeen && !ch) return "SIGNAL LOST";
+  if (ch && failsafe) return "FAILSAFE";
+  return nullptr;
+}
+
+static void drawBanner(const char* msg) {
+  if (!msg) return;
+  tft.fillRect(92, 2, 136, 20, TFT_RED);
+  tft.setTextColor(TFT_WHITE, TFT_RED);
+  const int bw = (int)strlen(msg) * 8;   /* built-in font 2: 8 px per character */
+  tft.drawString(msg, 92 + (136 - bw) / 2, 6, 2);
+}
+
 static void presentFrame() {
   if (!band_buf) return;
   if (dumpNextFrame) {          /* M1 verification: raw RGB565 bands over serial */
@@ -701,6 +732,7 @@ static void presentFrame() {
     return;
   }
   lastTx = lcd_text_count(&g_lcd);
+  const char* banner = bannerText();
   for (int y = 0; y < SCR_H; y += BAND_ROWS) {
     const int rows = (y + BAND_ROWS <= SCR_H) ? BAND_ROWS : SCR_H - y;
     lcd_draw_band(&g_lcd, band_buf, y, y + rows);
@@ -710,20 +742,9 @@ static void presentFrame() {
       Serial.println("[lcd] first frame push");
     }
     tft.pushImage(0, y, SCR_W, rows, band_buf);
-  }
-  {
-    InputSource src;
-    bool failsafe = false;
-    const uint16_t* ch = input_channels(&src, &failsafe);
-    if (inputEverSeen && !ch) {
-      tft.fillRect(92, 2, 136, 20, TFT_RED);
-      tft.setTextColor(TFT_WHITE, TFT_RED);
-      tft.drawString("SIGNAL LOST", 116, 6, 2);
-    } else if (ch && failsafe) {
-      tft.fillRect(92, 2, 136, 20, TFT_RED);
-      tft.setTextColor(TFT_WHITE, TFT_RED);
-      tft.drawString("FAILSAFE", 116, 6, 2);
-    }
+    /* repaint the banner after each band that crosses it: the next band would
+     * otherwise wipe it, which is the flicker seen with a lost signal */
+    if (banner && y < 24 && y + rows > 2) drawBanner(banner);
   }
   lcd_drop(&g_lcd);
 }
@@ -959,22 +980,12 @@ static void displayTask(void*) {
     xSemaphoreTake(frameReady, portMAX_DELAY);
     if (!displayPaused && band_buf) {
       lcd_t bl = g_lcd;
+      const char* banner = bannerText();
       for (int y = 0; y < SCR_H; y += BAND_ROWS) {
         const int rows = (y + BAND_ROWS <= SCR_H) ? BAND_ROWS : SCR_H - y;
         lcd_draw_band_raw(&bl, snap, snapCmdN, snap + SNAP_CMD, snapTxtN, band_buf, y, y + rows);
         tft.pushImage(0, y, SCR_W, rows, band_buf);
-      }
-      InputSource src;
-      bool failsafe = false;
-      const uint16_t* ch = input_channels(&src, &failsafe);
-      if (inputEverSeen && !ch) {
-        tft.fillRect(92, 2, 136, 20, TFT_RED);
-        tft.setTextColor(TFT_WHITE, TFT_RED);
-        tft.drawString("SIGNAL LOST", 116, 6, 2);
-      } else if (ch && failsafe) {
-        tft.fillRect(92, 2, 136, 20, TFT_RED);
-        tft.setTextColor(TFT_WHITE, TFT_RED);
-        tft.drawString("FAILSAFE", 116, 6, 2);
+        if (banner && y < 24 && y + rows > 2) drawBanner(banner);
       }
     }
     xSemaphoreGive(bufFree);

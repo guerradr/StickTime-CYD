@@ -192,12 +192,14 @@
   <p>Tap through the game's menu with the touchscreen; <strong>BOOT</strong> is EXIT / pause.
     The on-screen channel page (<code>a</code> on the serial console in the development build)
     maps S.Bus, PPM or DSM2 channels.</p>
-  <p>A DSM2 satellite is bound with the development build: <code>M</code> selects DSM2,
-    <code>B</code> starts a 5 s bind window (power-cycle the satellite's 3.3 V wire during it),
-    then power the transmitter in bind mode. A satellite bound through a DSM2 receiver also
-    works (an external remote must be bound that way). With the sticks centred,
-    <code>C</code> stores the AIL/ELE/RUD centre trim. The release build has no serial setup
-    commands; it uses the mode and trims already selected in NVS.</p>
+  <p>A DSM2 satellite can be bound directly, like Betaflight's <code>spektrum_sat_bind</code>:
+    <code>B</code>/<code>N</code>/<code>X</code> sends 3/5/9 pulses once, 60 ms after power-up.
+    For reliable timing put a switch in the satellite's 3.3 V and wire the switched side to
+    GPIO 35 (10k to GND); the development build waits for the switch. Without that sense wire
+    it falls back to a repeating train, which can make the satellite count too many pulses;
+    binding through a DSM2 receiver also works. With the sticks centred, <code>C</code> stores
+    the AIL/ELE/RUD centre trim. The release build has no serial setup commands; it uses the
+    mode and trims already selected in NVS.</p>
 
   <details>
     <summary>Manual flashing with esptool</summary>

@@ -84,27 +84,59 @@ void dsm_bind(int pulses, int seconds) {
   if (seconds < 1) seconds = 1;
 
   Serial1.end();
-  pinMode(DSM_PIN, OUTPUT);
-  digitalWrite(DSM_PIN, HIGH);
-  Serial.printf("[dsm] bind: %d pulses, %d s window\n", pulses, seconds);
-  Serial.println("[dsm] power-cycle the satellite NOW (unplug/replug its 3.3 V wire)");
-  Serial.println("[dsm] if the LED flashes but never completes, bind it through its receiver (external remote)");
+  pinMode(DSM_PIN, INPUT);          /* do not fight the satellite while it is on */
+  pinMode(DSM_SENSE_PIN, INPUT);    /* switched 3.3 V; needs an external 10k pull-down */
+  Serial.printf("[dsm] bind: %d pulses, %d s\n", pulses, seconds);
+  Serial.printf("[dsm] switch the satellite 3.3 V OFF, then ON (sense GPIO %d)\n", DSM_SENSE_PIN);
 
+  bool sawLow = digitalRead(DSM_SENSE_PIN) == LOW;
+  bool powered = false;
   const uint32_t t0 = millis();
   while (millis() - t0 < (uint32_t)seconds * 1000) {
-    for (int i = 0; i < pulses; i++) {
-      digitalWrite(DSM_PIN, LOW);
-      delayMicroseconds(120);
+    const int v = digitalRead(DSM_SENSE_PIN);
+    if (v == LOW) {
+      sawLow = true;
+      pinMode(DSM_PIN, INPUT);      /* satellite off: release the data line */
+    } else if (sawLow) {
+      /* power just came on: hold the data line high, wait 60 ms, send ONE group */
+      pinMode(DSM_PIN, OUTPUT);
       digitalWrite(DSM_PIN, HIGH);
-      delayMicroseconds(120);
+      delay(60);
+      for (int i = 0; i < pulses; i++) {
+        digitalWrite(DSM_PIN, LOW);
+        delayMicroseconds(120);
+        digitalWrite(DSM_PIN, HIGH);
+        delayMicroseconds(120);
+      }
+      powered = true;
+      break;
     }
-    delay(50);   /* the satellite only looks at the first 200 ms after power-up */
+    delay(1);
+  }
+
+  if (!powered) {
+    Serial.println("[dsm] no power-sense transition; falling back to the repeating train");
+    Serial.println("[dsm] power-cycle the satellite during the window (the count may be unreliable)");
+    pinMode(DSM_PIN, OUTPUT);
+    digitalWrite(DSM_PIN, HIGH);
+    const uint32_t t1 = millis();
+    while (millis() - t1 < (uint32_t)seconds * 1000) {
+      for (int i = 0; i < pulses; i++) {
+        digitalWrite(DSM_PIN, LOW);
+        delayMicroseconds(120);
+        digitalWrite(DSM_PIN, HIGH);
+        delayMicroseconds(120);
+      }
+      delay(50);
+    }
+  } else {
+    Serial.printf("[dsm] %d bind pulses sent once at power-up\n", pulses);
   }
 
   digitalWrite(DSM_PIN, HIGH);
   pinMode(DSM_PIN, INPUT);
   dsm_begin();
-  Serial.println("[dsm] listening; now power the transmitter in bind mode");
+  Serial.println("[dsm] listening; now put the transmitter in bind mode");
 }
 
 bool dsm_poll(dsm_state *s) {

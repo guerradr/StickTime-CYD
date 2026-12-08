@@ -38,6 +38,7 @@ jobs:
           BOOT_APP0=$HOME/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin
           mkdir -p site/flasher site/screens
           cp docs/flasher/index.html site/flasher/
+          cp docs/flasher/manifest.json site/flasher/
           cp -r docs/screens/. site/screens/
           printf '%s\n' \
             '<!doctype html>' \

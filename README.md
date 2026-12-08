@@ -60,6 +60,13 @@ untested images.
 | touch panel | - | XPT2046 on its own SPI bus (25/32/39, CS 33, IRQ 36) |
 | microSD | - | not used by this build (see below) |
 
+The full 2.8" CYD pinout (ESP32-2432S028) is published by ESPBoards:
+[pinout diagram](https://cdn.espboards.net/boards/cyd-esp32-2432s028/diagram-400.webp).
+The CYD2USB uses the same display/touch/SD buses: display HSPI MISO 12, MOSI 13, SCLK 14,
+CS 15, DC 2, backlight 21 (no reset line); touch SCLK 25, MOSI 32, MISO 39, CS 33, IRQ 36;
+microSD SCLK 18, MOSI 23, MISO 19, CS 5; RGB LED 4/16/17 (common anode); speaker 26.
+GPIO 22, 27 and 35 are the free pins used here (22 = S.Bus, 27 = PPM/DSM, 35 = input-only).
+
 S.Bus from an FrSky/ELRS receiver is 3.3 V and idles low; the firmware inverts the UART in
 software, so the signal can be wired directly (a 1 kΩ series resistor is optional protection).
 The receiver used during development: FrSky XM+, powered at 5 V.

@@ -50,6 +50,13 @@ untested images.
 
 ## Hardware
 
+| CYD front (reference) | Front panel, bare |
+| --- | --- |
+| ![CYD front](docs/screens/cyd2usb-front.jpg) | ![CYD front panel](docs/screens/cyd2usb-front-bare.jpg) |
+
+Reference photos supplied by the project owner. The first screen shows the factory demo, not
+StickTime; the game is shown in the screens GIF above.
+
 | CYD2USB | Connects to | Note |
 | --- | --- | --- |
 | 5 V | receiver 5 V | the board is powered over USB |

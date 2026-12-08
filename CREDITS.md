@@ -20,6 +20,8 @@ it fly come from others:
   Both are fetched by PlatformIO, not vendored here.
 - **ASCII Aquarium** - https://power-pill.github.io/ASCII-Aquarium/ - the Web Serial flasher
   page's layout and install flow were modelled after it.
+- **CYD hardware reference photos** - supplied by the project owner; used to identify the board.
+  The first photo shows the factory demo UI, not StickTime.
 
 The CYD port work (the flash loader, the heap pool, the band renderer, the S.Bus/PPM drivers,
 the memory tuning and the documentation) is by the repository owner, also under GPL-2.0.

@@ -22,3 +22,8 @@ jobs:
 
       - name: Build (release)
         run: pio run -e cyd2usb_release
+
+      - name: Build CYD ILI9341 variant (untested)
+        run: |
+          pio run -e cyd_ili9341
+          pio run -e cyd_ili9341_release

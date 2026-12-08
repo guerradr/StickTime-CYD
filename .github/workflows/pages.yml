@@ -28,47 +28,61 @@ jobs:
         run: pip install platformio esptool
 
       - name: Build the release firmware
-        run: pio run -e cyd2usb_release
+        run: |
+          pio run -e cyd2usb_release
+          pio run -e cyd_ili9341_release
 
-      - name: Build the merged flash image and the flasher site
+      - name: Build the merged flash images and the flasher site
         run: |
           set -e
-          BUILD=.pio/build/cyd2usb_release
           BOOT_APP0=$HOME/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin
           mkdir -p site/flasher site/screens
           cp docs/flasher/index.html site/flasher/
-          cp docs/flasher/manifest.json site/flasher/
-          cp docs/screens/menu.png site/screens/
+          cp -r docs/screens/. site/screens/
           printf '%s\n' \
             '<!doctype html>' \
             '<meta charset="utf-8">' \
-            '<title>StickTime CYD</title>' \
+            '<title>StickTime CYD2USB</title>' \
             '<meta http-equiv="refresh" content="0; url=flasher/">' \
             '<a href="flasher/">Open the StickTime flasher</a>' \
             > site/index.html
-          python -m esptool --chip esp32 merge_bin \
-            -o site/flasher/sticktime-cyd.bin \
-            --flash_mode dio --flash_freq 40m --flash_size 4MB \
-            0x1000  "$BUILD/bootloader.bin" \
-            0x8000  "$BUILD/partitions.bin" \
-            0xe000  "$BOOT_APP0" \
-            0x10000 "$BUILD/firmware.bin"
+
+          merge() {
+            local env="$1" out="$2" build=".pio/build/$1"
+            python -m esptool --chip esp32 merge_bin \
+              -o "$out" \
+              --flash_mode dio --flash_freq 40m --flash_size 4MB \
+              0x1000  "$build/bootloader.bin" \
+              0x8000  "$build/partitions.bin" \
+              0xe000  "$BOOT_APP0" \
+              0x10000 "$build/firmware.bin"
+          }
+          merge cyd2usb_release site/flasher/sticktime-cyd2usb.bin
+          merge cyd_ili9341_release site/flasher/sticktime-cyd-ili9341.bin
+
           python - <<'PY'
           import json, os
           version = os.environ["GITHUB_SHA"][:7]
-          path = "site/flasher/manifest.json"
-          with open(path) as f:
-              manifest = json.load(f)
-          manifest["version"] = version
-          manifest["builds"][0]["parts"] = [
-              {"path": "sticktime-cyd.bin", "offset": 0}
-          ]
-          with open(path, "w") as f:
-              json.dump(manifest, f, indent=2)
-              f.write("\n")
+          base = "site/flasher/manifest.json"
+
+          def write(name, firmware, label):
+              with open(base) as f:
+                  manifest = json.load(f)
+              manifest["name"] = label
+              manifest["version"] = version
+              manifest["builds"][0]["parts"] = [{"path": firmware, "offset": 0}]
+              with open(name, "w") as f:
+                  json.dump(manifest, f, indent=2)
+                  f.write("\n")
+
+          write(base, "sticktime-cyd2usb.bin", "StickTime CYD2USB")
+          write("site/flasher/manifest-cyd-single.json",
+                "sticktime-cyd2usb.bin", "StickTime CYD (single-USB, untested)")
+          write("site/flasher/manifest-cyd-ili9341.json",
+                "sticktime-cyd-ili9341.bin", "StickTime CYD 2.8 ILI9341 (untested)")
           print("manifest version", version)
           PY
-          ls -lh site/flasher/sticktime-cyd.bin
+          ls -lh site/flasher/*.bin
 
       - name: Upload the site
         uses: actions/upload-pages-artifact@v3

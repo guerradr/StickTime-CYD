@@ -1,5 +1,5 @@
 {
-  "name": "StickTime CYD",
+  "name": "StickTime CYD2USB",
   "version": "dev",
   "home_assistant_domain": "",
   "new_install_prompt_erase": true,
@@ -7,7 +7,10 @@
     {
       "chipFamily": "ESP32",
       "parts": [
-        { "path": "sticktime-cyd.bin", "offset": 0 }
+        {
+          "path": "sticktime-cyd2usb.bin",
+          "offset": 0
+        }
       ]
     }
   ]

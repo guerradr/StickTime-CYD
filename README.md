@@ -1,12 +1,19 @@
-# StickTime on the Cheap Yellow Display
+# StickTime on the CYD2USB
 
-The colour edition of [StickTime](https://github.com/juricabi/sticktime) running natively on the
-dual-USB "Cheap Yellow Display" (ESP32-WROOM-32, ST7789 320x240, XPT2046 touch). No radio
-firmware and no browser: the game's original Lua script runs on an EdgeTX-compatible host
-ported from [StickTime Pi](https://github.com/juricabi/sticktime-pi), with the game's
-instructions in flash, a dedicated heap for Lua, and drawing in bands over SPI.
+![CYD2USB](docs/screens/cyd2usb.png)
 
-![game menu](docs/screens/menu.png)
+**CYD2USB** is the dual-USB Cheap Yellow Display: ESP32-WROOM-32, 2.8" ST7789 320x240,
+XPT2046 touch. The colour edition of [StickTime](https://github.com/juricabi/sticktime) runs
+natively on it, with no radio firmware and no browser. The game's original Lua script runs on an
+EdgeTX-compatible host ported from [StickTime Pi](https://github.com/juricabi/sticktime-pi), with
+the game's instructions in flash, a dedicated heap for Lua, and drawing in bands over SPI.
+
+## Screens
+
+![StickTime on the CYD2USB](docs/screens/gameplay.gif)
+
+Captured CYD frames: the game menu, a race and freestyle. The printed frame and a full gameplay
+video will be added when available.
 
 ## Flash from the browser
 
@@ -16,14 +23,34 @@ The release firmware can be installed without a toolchain from the flasher page:
 
 It uses Web Serial (Chrome or Edge on a desktop) and a merged 4 MB image built by CI. The
 LittleFS partition with saves, best times and custom tracks is not erased by a reflash.
+The flasher UI follows the Web Serial approach of
+[ASCII Aquarium](https://power-pill.github.io/ASCII-Aquarium/).
+
 The image contains the firmware only: a fresh board has the three built-in tracks, and the six
 custom tracks in `data/` are installed with `pio run -e cyd2usb -t uploadfs` (which erases that
 partition). The site is built by `.github/workflows/pages.yml` on every push to `main`; a fork
 only needs GitHub Pages enabled once under **Settings -> Pages -> Source: GitHub Actions**.
 
+### Boards and variants
+
+| Board | Status | Firmware |
+| --- | --- | --- |
+| **CYD2USB** (dual USB, ST7789 2.8") | **Tested** | default image |
+| CYD 2.8" (single USB) | Untested | same image, same pins/panel |
+| CYD 2.8" clone with ILI9341 | Untested | `cyd_ili9341_release` image |
+| CYD 3.5" (320x480) / 4.0" | Not supported yet | needs a dedicated display/touch port |
+
+The firmware is tuned to the CYD2USB's 2.8" 320x240 ST7789 panel and pinout. The single-USB
+2.8" board has the same display, touch and pins, so it uses the same binary; the ILI9341 clone
+is built separately (colour order/inversion may need adjusting). The larger 3.5"/4.0" CYDs are
+not drop-in: they use different panels, resolutions and pins (some put the backlight on GPIO 27,
+which is the PPM/DSM input here), so they need a real port before they can be offered even as
+untested images.
+
+
 ## Hardware
 
-| CYD | Connects to | Note |
+| CYD2USB | Connects to | Note |
 | --- | --- | --- |
 | 5 V | receiver 5 V | the board is powered over USB |
 | GND | receiver GND | common ground |
@@ -126,7 +153,7 @@ python vendor\sticktime\build.py
 .\tools\build_luac.ps1 -ZigPath C:\tools\zig-x86_64-windows-0.17.1\zig.exe
 python tools\build_game.py
 
-# 4. build and flash
+# 4. build and flash the CYD2USB
 pio run -e cyd2usb -t upload
 ```
 
@@ -135,7 +162,8 @@ when the game changes. The development build has serial diagnostics and test hoo
 build has neither:
 
 ```powershell
-pio run -e cyd2usb_release -t upload     # 833 KB flash, 24.2 KB static RAM
+pio run -e cyd2usb_release -t upload     # CYD2USB: ~840 KB flash, ~25 KB static RAM
+pio run -e cyd_ili9341_release -t upload # UNTESTED: 2.8" ILI9341 clone, same pinout
 ```
 
 Storage image (custom tracks, if you add them to `data/`): `pio run -e cyd2usb -t uploadfs`.
@@ -176,6 +204,8 @@ lib/lua53/      Lua 5.3.6 sources (EdgeTX number configuration)
 data/           embedded game blobs + LittleFS image (custom tracks)
 tools/          PC tools: build_game.py, build_luac.ps1, gen_fonts.c, import_tracks.py, ...
 docs/plan/      research, port plan and build runbook (how this was built)
+docs/flasher/   Web Serial flasher page and manifests
+docs/screens/   CYD2USB device image, captured screens and gameplay GIF
 docs/           Roboto OFL notice, Lua licence, screenshots
 ```
 

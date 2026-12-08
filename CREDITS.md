@@ -18,6 +18,8 @@ it fly come from others:
   (`docs/Roboto-OFL.txt`), rasterised into flash by `tools/gen_fonts.c`.
 - **TFT_eSPI** - Bodmer, BSD licence; **XPT2046_Touchscreen** - Paul Stoffregen, MIT licence.
   Both are fetched by PlatformIO, not vendored here.
+- **ASCII Aquarium** - https://power-pill.github.io/ASCII-Aquarium/ - the Web Serial flasher
+  page's layout and install flow were modelled after it.
 
 The CYD port work (the flash loader, the heap pool, the band renderer, the S.Bus/PPM drivers,
 the memory tuning and the documentation) is by the repository owner, also under GPL-2.0.

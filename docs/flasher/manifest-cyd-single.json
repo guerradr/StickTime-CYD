@@ -1,0 +1,17 @@
+{
+  "name": "StickTime CYD (single-USB, untested)",
+  "version": "dev",
+  "home_assistant_domain": "",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32",
+      "parts": [
+        {
+          "path": "sticktime-cyd2usb.bin",
+          "offset": 0
+        }
+      ]
+    }
+  ]
+}

@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>StickTime CYD &mdash; flash from the browser</title>
-  <meta name="description" content="Install StickTime on the dual-USB Cheap Yellow Display straight from Chrome or Edge. No toolchain needed.">
-  <meta property="og:title" content="StickTime on the CYD">
-  <meta property="og:description" content="Flash the FPV simulator to your Cheap Yellow Display from the browser.">
-  <meta property="og:image" content="https://guerradr.github.io/StickTime-CYD/screens/menu.png">
+  <title>StickTime CYD2USB &mdash; flash from the browser</title>
+  <meta name="description" content="Install StickTime on the CYD2USB (dual-USB ESP32-WROOM-32, ST7789 320x240, XPT2046) straight from Chrome or Edge. No toolchain needed.">
+  <meta property="og:title" content="StickTime on the CYD2USB">
+  <meta property="og:description" content="Flash the FPV simulator to your CYD2USB from the browser.">
+  <meta property="og:image" content="https://guerradr.github.io/StickTime-CYD/screens/cyd2usb.png">
   <style>
     :root {
       color-scheme: dark;
@@ -47,6 +47,21 @@
       box-shadow: 0 24px 60px -40px #000;
     }
     .install { display: grid; gap: 14px; justify-items: start; }
+    .variants { display: grid; gap: 14px; }
+    .variant {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px;
+      background: #131a23;
+    }
+    .variant h3 { margin: 0 0 6px; font-size: 17px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .variant p { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
+    .badge {
+      font: 600 11px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      padding: 4px 8px; border-radius: 999px; letter-spacing: .04em; text-transform: uppercase;
+    }
+    .badge.tested { background: #17351f; color: #7fe0a0; border: 1px solid #2c6a3d; }
+    .badge.untested { background: #3a2a12; color: #e6b450; border: 1px solid #7a5a1e; }
     esp-web-install-button { display: block; }
     /* The component renders the slotted <button> as-is. */
     esp-web-install-button button {
@@ -127,33 +142,67 @@
       <path d="M7 21 L12 13 L16 19 L20 10 L25 21" fill="none" stroke="#8fd0ff" stroke-width="2"
             stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
-    <h1>StickTime on the CYD</h1>
+    <h1>StickTime on the CYD2USB</h1>
   </header>
 
-  <p class="lede">Install the FPV simulator on your dual-USB Cheap Yellow Display, straight from
-    this page. No PlatformIO, no build tools.</p>
+  <p class="lede">Install the FPV simulator on your CYD2USB &mdash; the dual-USB ESP32 Cheap
+    Yellow Display &mdash; straight from this page. No PlatformIO, no build tools.</p>
 
-  <div class="card">
-    <div class="install">
+  <img class="shot" src="../screens/cyd2usb.png" alt="CYD2USB: dual-USB ESP32 board with a 2.8 inch screen">
+  <p class="caption">CYD2USB: ESP32-WROOM-32, dual USB, 2.8&quot; ST7789 320&times;240, XPT2046 touch.</p>
+
+  <div class="variants">
+    <div class="variant">
+      <h3>CYD2USB <span class="badge tested">tested</span></h3>
+      <p>The reference board: dual USB, 2.8&quot; ST7789 panel, touch. This is the image that was
+        tested on hardware.</p>
       <esp-web-install-button manifest="manifest.json">
-        <button slot="activate">Install StickTime</button>
+        <button slot="activate">Install CYD2USB</button>
         <span slot="unsupported">This browser has no Web Serial. Use Chrome or Edge on a desktop.</span>
         <span slot="not-allowed">Web Serial is blocked here. Open this page over HTTPS in Chrome or Edge.</span>
       </esp-web-install-button>
       <p class="version" id="version">Release firmware &middot; merged 4 MB image</p>
-      <p class="note">Plug the board into USB with a <strong>data</strong> cable and click Install.
-        Keep the page open until it reports that flashing finished.</p>
+    </div>
+
+    <div class="variant">
+      <h3>CYD (single USB) <span class="badge untested">untested</span></h3>
+      <p>Same 2.8&quot; ST7789 panel and pinout as the CYD2USB; only the USB connectors differ.
+        The firmware is identical, but this USB variant has not been tested.</p>
+      <esp-web-install-button manifest="manifest-cyd-single.json">
+        <button slot="activate">Install CYD (single USB)</button>
+        <span slot="unsupported">This browser has no Web Serial. Use Chrome or Edge on a desktop.</span>
+        <span slot="not-allowed">Web Serial is blocked here. Open this page over HTTPS in Chrome or Edge.</span>
+      </esp-web-install-button>
+    </div>
+
+    <div class="variant">
+      <h3>CYD 2.8&quot; ILI9341 <span class="badge untested">untested</span></h3>
+      <p>Clone board with an ILI9341 panel instead of ST7789, same pins. Built by CI but not
+        tested: colour order or inversion may need adjusting.</p>
+      <esp-web-install-button manifest="manifest-cyd-ili9341.json">
+        <button slot="activate">Install ILI9341 variant</button>
+        <span slot="unsupported">This browser has no Web Serial. Use Chrome or Edge on a desktop.</span>
+        <span slot="not-allowed">Web Serial is blocked here. Open this page over HTTPS in Chrome or Edge.</span>
+      </esp-web-install-button>
     </div>
   </div>
 
-  <img class="shot" src="../screens/menu.png" alt="StickTime's track menu on the CYD display" loading="lazy">
-  <p class="caption">The game's own menu, running on the 320&times;240 panel.</p>
+  <p class="note">Only CYD2USB is tested. The single-USB and ILI9341 images are offered so the
+    variants can be tried, but they are untested and may need display/touch fixes. Larger CYD
+    panels (3.5&quot;/4.0&quot;) are not drop-in and are not offered here.</p>
+
+  <p class="note">Plug the board into USB with a <strong>data</strong> cable and click Install.
+    Keep the page open until it reports that flashing finished.</p>
+
+  <img class="shot" src="../screens/gameplay.gif" alt="StickTime running on the CYD2USB">
+  <p class="caption">Captured CYD frames: the game menu, a race and freestyle.</p>
 
   <h2>What you need</h2>
   <ul>
     <li><strong>Chrome or Edge</strong> on Windows, macOS or Linux. Web Serial is not available in
       Firefox or Safari.</li>
-    <li>A 4 MB <strong>ESP32 CYD</strong> (dual-USB board, ST7789 320&times;240, XPT2046 touch).</li>
+    <li>A 4 MB <strong>ESP32 CYD2USB</strong> (dual-USB board, ST7789 320&times;240, XPT2046
+      touch). The single-USB CYD and ILI9341 variants are untested.</li>
     <li>A USB data cable. The CH340 driver is already present on most systems; on Windows, install
       it if no COM port appears.</li>
   </ul>
@@ -177,7 +226,8 @@
     <li><strong>The panel stays dark:</strong> power-cycle the board; the boot splash appears
       within a second.</li>
     <li><strong>Nothing on screen, backlight on:</strong> this image targets the ST7789 panel of
-      the dual-USB CYD. Other CYD revisions use different pins.</li>
+      the CYD2USB. The single-USB/ILI9341 variants are untested; other CYD revisions use different
+      pins or panels.</li>
   </ul>
 
   <h2>After flashing</h2>
@@ -203,8 +253,8 @@
 
   <details>
     <summary>Manual flashing with esptool</summary>
-    <p>Download <a href="sticktime-cyd.bin" download>sticktime-cyd.bin</a> and write it at offset 0:</p>
-    <pre><code>python -m esptool --chip esp32 -p COM5 write-flash 0x0 sticktime-cyd.bin</code></pre>
+    <p>Download <a href="sticktime-cyd2usb.bin" download>sticktime-cyd2usb.bin</a> and write it at offset 0:</p>
+    <pre><code>python -m esptool --chip esp32 -p COM5 write-flash 0x0 sticktime-cyd2usb.bin</code></pre>
     <p class="note">The merged image contains the bootloader, partition table and application
       for a 4 MB ESP32. Replace <code>COM5</code> with your port (<code>/dev/ttyUSB0</code> on
       Linux).</p>
@@ -220,7 +270,8 @@
   <footer>
     Firmware GPL-2.0 &middot; StickTime and StickTime Pi by
     <a href="https://github.com/juricabi">juricabi</a>. Flashing uses
-    <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a>.
+    <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a>. The flasher UI is
+    inspired by <a href="https://power-pill.github.io/ASCII-Aquarium/">ASCII Aquarium</a>.
   </footer>
 </main>
 

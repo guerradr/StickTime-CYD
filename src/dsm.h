@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 #define DSM_PIN 27
-#define DSM_MAX_CHANNELS 16
+#define DSM_MAX_CHANNELS 12          /* Spektrum channel IDs 0..11; 12..15 are unused */
 #define DSM_BAUD 115200
 
 typedef struct {

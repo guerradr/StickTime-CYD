@@ -1586,7 +1586,7 @@ void loop() {
       Serial.printf("[dsm] polls=%u bytes=%u buf=%d\n",
                     (unsigned)g_dsm.polls, (unsigned)g_dsm.bytes, g_dsm.buflen);
       Serial.print("[dsm] ch:");
-      for (int i = 0; i < 16; i++) Serial.printf(" %u", g_dsm.ch[i]);
+      for (int i = 0; i < DSM_MAX_CHANNELS; i++) Serial.printf(" %u", g_dsm.ch[i]);
       Serial.println();
       InputSource dsrc;
       bool dfs = false;

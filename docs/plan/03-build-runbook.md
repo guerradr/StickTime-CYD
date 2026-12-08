@@ -497,10 +497,10 @@ commands, and optionally overlapping the display with the next Lua frame for 30 
   PPM), parses the 16-byte packets (seven channel-id/position words), converts the 1024/2048
   positions to S.Bus units and publishes AETR in channels 1-4. `M` selects PPM or DSM2 and
   stores the choice in NVS; the board restarts. Bind uses the Spektrum pulse method (`B` = 3
-  pulses for DSM2/22 ms, `N` = 5 for DSM2/11 ms, `X` = 9 for DSMX/11 ms) for a 5 s window; the
-  satellite's 3.3 V has to be power-cycled during the window, then the transmitter is put in
-  bind mode. `D` prints the packet counters and mapped sticks. Mode switching and the boot path
-  were tested without a satellite; the actual bind is pending hardware.
+  pulses for DSM2/22 ms, `N` = 5 for DSM2/11 ms, `X` = 9 for DSMX/11 ms). The CYD watches the
+  data line on GPIO 27: unplug/replug makes it fall and rise, and one group is sent 50 ms after
+  the rise. This was validated with `N` (DSM2 2048): the LED went solid and the channels read
+  correctly. `D` prints the packet counters and mapped sticks.
   A satellite bound through a separate receiver turned out to use the **external** packet
   format (two fades bytes, no system byte) in **1024** mode:
   `03 12 06 08 17 56 10 AA 0A 03 1A 02 00 A9 0D F3`. The first parser assumed internal/2048
@@ -510,6 +510,11 @@ commands, and optionally overlapping the display with the next Lua frame for 30 
   to the game's full range. With the transmitter off the satellite sent its failsafe positions
   (172,172,1667,960 -> -1024,-1024,853,-40) for ~1 s and then stopped; `errors=0`, `resync=2`
   (startup alignment), and `frames` only advances while the transmitter is on.
+  DSM2 2048/11 ms uses two alternating packets (seven and five live channels). The initial
+  2048 parser decoded the unused `0xFFFF` slots as channel ID 15; two of them looked like a
+  duplicate, so the mode auto-detect fell back to 1024 and the mapping was wrong. Limiting the
+  valid IDs to 0..11 and aligning on the system byte fixed it (`res=2048`, `errors=0`, sticks
+  at 1008/996/172/960).
   Betaflight's `spektrum_sat_bind` shows that a satellite can bind without a receiver: it sends
   one group of 3/5/7/8/9 pulses about 60 ms after power-up. The CYD's first bind version
   repeated the group for 5 s; the satellite flashed but probably counted too many pulses, so the

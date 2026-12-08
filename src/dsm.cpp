@@ -29,7 +29,7 @@ static bool ids_ok(const uint8_t *p, bool hi) {
   for (int i = 0; i < 7; i++) {
     const uint16_t w = ((uint16_t)p[2 + i * 2] << 8) | p[3 + i * 2];
     const uint8_t id = hi ? (uint8_t)((w >> 11) & 0x0F) : (uint8_t)((w >> 10) & 0x3F);
-    if (id >= 16) continue;
+    if (id >= DSM_MAX_CHANNELS) continue;
     if (seen[id]) return false;
     seen[id] = true;
     valid++;
@@ -149,25 +149,39 @@ bool dsm_poll(dsm_state *s) {
     }
     if (len < 16) break;
 
-    const bool ok1024 = ids_ok(buf, false);
-    const bool ok2048 = ids_ok(buf, true);
-    if (!ok1024 && !ok2048) {
+    /* Prefer a packet with a valid system byte at index 1.  This aligns the
+     * 2048/11ms packets, which carry only four or five live channels each and
+     * otherwise let a shifted window look valid. */
+    int off = -1;
+    bool hi = false;
+    for (int k = 0; k + 16 <= len && k < 16; k++) {
+      const uint8_t sys = buf[k + 1];
+      if (sys == 0x12 || sys == 0xA2 || sys == 0xB2) {
+        if (ids_ok(buf + k, true)) { off = k; hi = true; break; }
+      } else if (sys == 0x01) {
+        if (ids_ok(buf + k, false)) { off = k; hi = false; break; }
+      }
+    }
+    if (off < 0) {
+      /* No system byte: an external remote.  Use the channel IDs. */
+      const bool ok1024 = ids_ok(buf, false);
+      const bool ok2048 = ids_ok(buf, true);
+      if (ok1024 || ok2048) {
+        off = 0;
+        if (ok2048 && !ok1024) hi = true;
+        else if (ok1024 && !ok2048) hi = false;
+        else hi = s->valid ? s->hi_res : false;
+      }
+    }
+    if (off < 0) {
       memmove(buf, buf + 1, (size_t)(len - 1));
       len--;
       s->resync++;
       continue;
     }
-
-    bool hi;
-    if (ok2048 && !ok1024) {
-      hi = true;
-    } else if (ok1024 && !ok2048) {
-      hi = false;
-    } else {
-      const uint8_t sys = buf[1];
-      if (sys == 0x12 || sys == 0xA2 || sys == 0xB2) hi = true;
-      else if (sys == 0x01) hi = false;
-      else hi = s->valid ? s->hi_res : false;
+    if (off) {
+      memmove(buf, buf + off, (size_t)(len - off));
+      len -= off;
     }
 
     parse(s, buf, hi);

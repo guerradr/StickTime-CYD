@@ -21,7 +21,6 @@ extern "C" {
 #endif
 
 #define DSM_PIN 27
-#define DSM_SENSE_PIN 35          /* switched satellite 3.3 V, 10k pull-down */
 #define DSM_MAX_CHANNELS 16
 #define DSM_BAUD 115200
 

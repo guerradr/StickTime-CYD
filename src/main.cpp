@@ -1575,7 +1575,7 @@ void loop() {
         const int pulses = (c == 'B') ? 3 : (c == 'N') ? 5 : 9;
         Serial.printf("[dsm] %d pulses (%s)\n", pulses,
                       c == 'B' ? "DSM2 22ms" : c == 'N' ? "DSM2 11ms" : "DSMX 11ms");
-        dsm_bind(pulses, 5);
+        dsm_bind(pulses, 8);
       }
     } else if (c == 'D') {
       Serial.printf("[dsm] mode=%s valid=%d system=0x%02X res=%u frames=%u errors=%u resync=%u fades=%u age=%u\n",

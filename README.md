@@ -29,7 +29,6 @@ only needs GitHub Pages enabled once under **Settings -> Pages -> Source: GitHub
 | GND | receiver GND | common ground |
 | GPIO 22 | receiver S.Bus signal | 100000 baud, 8E2, inverted in software |
 | GPIO 27 | PPM trainer **or** DSM2 satellite data | shared input; selected with `M` |
-| GPIO 35 | optional satellite 3.3 V sense | switch in 3.3 V, 10k to GND; one-shot bind |
 | 3.3 V / GND | DSM2 satellite power | orange 3.3 V, black GND, 20 mA max |
 | touch panel | - | XPT2046 on its own SPI bus (25/32/39, CS 33, IRQ 36) |
 | microSD | - | not used by this build (see below) |
@@ -64,17 +63,18 @@ binds directly without a receiver when it receives one group of 3/5/7/8/9 fallin
 8 = DSMX 2048/22 ms, 9 = DSMX 2048/11 ms).
 
 1. Connect the satellite to 3.3 V, GND and GPIO 27.
-2. For a reliable one-shot bind, put a switch in the satellite's 3.3 V wire, connect the
-   switched side to GPIO 35, and fit a 10k resistor from GPIO 35 to GND.
-3. Type `M` to select `DSM2 satellite`; the board restarts.
-4. Type `B` (3 pulses), `N` (5) or `X` (9). The CYD waits for the 3.3 V switch to go OFF and
-   then ON, waits 60 ms and sends exactly one pulse group.
+2. Type `M` to select `DSM2 satellite`; the board restarts.
+3. Type `B` (3 pulses), `N` (5) or `X` (9). The CYD prints "unplug the satellite, then
+   plug it back in".
+4. Unplug and replug the satellite. The CYD watches GPIO 27: the line falls when the satellite
+   is unplugged and rises when its UART powers up, so it knows the exact power-up and sends one
+   pulse group 50 ms later.
 5. Put the transmitter in bind mode, then type `D` to check the packet counters.
 
-Without the GPIO 35 sense wire `B` falls back to the old repeating train after 5 s. That can
-make the satellite count too many pulses: the LED flashes but the bind may not complete. A
-satellite already bound through a receiver is in external mode; it can still be re-bound
-directly this way, and the receiver method remains a fallback.
+If the data line never goes high, `B` falls back to a repeating train after 8 s. That can make
+the satellite count too many pulses: the LED flashes but the bind may not complete. A satellite
+already bound through a receiver is in external mode; it can still be re-bound directly this
+way, and the receiver method remains a fallback.
 
 The decoder reads the Spektrum channel IDs and publishes AETR in channels 1-4, so the default
 axis mapping works. It accepts both internal packets (system byte) and external packets (a

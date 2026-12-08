@@ -513,11 +513,11 @@ commands, and optionally overlapping the display with the next Lua frame for 30 
   Betaflight's `spektrum_sat_bind` shows that a satellite can bind without a receiver: it sends
   one group of 3/5/7/8/9 pulses about 60 ms after power-up. The CYD's first bind version
   repeated the group for 5 s; the satellite flashed but probably counted too many pulses, so the
-  bind did not complete. The CYD now waits for a switched 3.3 V sense on GPIO 35 (10k
-  pull-down), waits 60 ms and sends exactly one group; without the sense it falls back to the
-  repeating train. The receiver bind remains a fallback. `C` captures the AIL/ELE/RUD centre
-  trim in NVS (throttle untouched), which removed the small channel-4 centre offset caused by
-  the transmitter trim.
+  bind did not complete. The CYD now watches the data line on GPIO 27: unplug/replug makes it
+  fall and rise, and 50 ms after the rise it sends exactly one group. No GPIO 35 switch or sense
+  wire is needed; without a rising data line it falls back to the repeating train. The receiver
+  bind remains a fallback. `C` captures the AIL/ELE/RUD centre trim in NVS (throttle untouched),
+  which removed the small channel-4 centre offset caused by the transmitter trim.
 - **JR X9303 DSC port (2026-12-07):** the X9303's trainer jack is a DSC slave port, not a live
   PPM output. It only outputs when the trainer menu is set to SLAVE, the transmitter is switched
   off with a charged battery, and the DSC cord is plugged in. With the radio connected directly

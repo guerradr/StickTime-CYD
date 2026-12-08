@@ -22,6 +22,9 @@ it fly come from others:
   page's layout and install flow were modelled after it.
 - **CYD hardware reference photos** - supplied by the project owner; used to identify the board.
   The first photo shows the factory demo UI, not StickTime.
+- **CYD2USB frame image and 3D model** - supplied by the project owner. The frame image was
+  generated with Gemini; the simplified board model is `hardware/cyd2usb/3d/`. The back
+  silkscreen and trace overlay used in the 3D render is illustrative.
 
 The CYD port work (the flash loader, the heap pool, the band renderer, the S.Bus/PPM drivers,
 the memory tuning and the documentation) is by the repository owner, also under GPL-2.0.

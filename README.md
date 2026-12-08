@@ -1,6 +1,6 @@
 # StickTime on the CYD2USB
 
-![CYD2USB](docs/screens/cyd2usb.png)
+![CYD2USB with StickTime](docs/screens/cyd2usb-frame.png)
 
 **CYD2USB** is the dual-USB Cheap Yellow Display: ESP32-WROOM-32, 2.8" ST7789 320x240,
 XPT2046 touch. The colour edition of [StickTime](https://github.com/juricabi/sticktime) runs
@@ -50,12 +50,26 @@ untested images.
 
 ## Hardware
 
+### 3D model
+
+| Front | Back |
+| --- | --- |
+| ![CYD2USB 3D front](docs/screens/cyd2usb-3d-front.png) | ![CYD2USB 3D back](docs/screens/cyd2usb-3d-back.png) |
+
+Rendered from [`hardware/cyd2usb/3d/cyd2usb_board.obj`](hardware/cyd2usb/3d/cyd2usb_board.obj)
+with the StickTime menu on the TFT. The back silkscreen and traces are an illustrative overlay;
+the model itself has no back texture.
+
+### Board photos
+
 | CYD front (reference) | Front panel, bare |
 | --- | --- |
 | ![CYD front](docs/screens/cyd2usb-front.jpg) | ![CYD front panel](docs/screens/cyd2usb-front-bare.jpg) |
 
 Reference photos supplied by the project owner. The first screen shows the factory demo, not
 StickTime; the game is shown in the screens GIF above.
+
+### Pinout and wiring
 
 | CYD2USB | Connects to | Note |
 | --- | --- | --- |
@@ -219,7 +233,8 @@ data/           embedded game blobs + LittleFS image (custom tracks)
 tools/          PC tools: build_game.py, build_luac.ps1, gen_fonts.c, import_tracks.py, ...
 docs/plan/      research, port plan and build runbook (how this was built)
 docs/flasher/   Web Serial flasher page and manifests
-docs/screens/   CYD2USB device image, captured screens and gameplay GIF
+docs/screens/   CYD2USB frame/3D renders, captured screens and gameplay GIF
+hardware/cyd2usb/  front frame image + simplified 3D board model
 docs/           Roboto OFL notice, Lua licence, screenshots
 ```
 
